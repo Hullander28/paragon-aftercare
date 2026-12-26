@@ -7,6 +7,7 @@ A zero-dependency, mobile-first static PWA for tattoo aftercare. Live: https://h
 - **Timeline**: 6-week phase roadmap, do's and don'ts, "Is This Normal?" guide
 - **Journal**: photo check-ins compressed on the phone and saved in IndexedDB, Day 1 vs Latest comparison
 - **Care**: countdown to day 42, book / text / call the studio, directions
+- **Parlor**: play Paragon Parlor (https://hullander28.github.io/parlor/) inside the app; the game loads only while the tab is open and keeps its own save
 - **Studio QR** (`#shop`): white-label branding, local QR generator, QR PNG download, printable counter card
 
 White-label QR links can carry `?shop=&mono=&tag=&accent=&phone=&book=&addr=&hours=&email=`.

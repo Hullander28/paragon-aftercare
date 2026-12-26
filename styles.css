@@ -147,12 +147,14 @@ details .body{padding:0 14px 12px;color:var(--muted);font-size:15px}
 
 /* bottom nav */
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(23,23,26,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
-.nav-in{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);height:var(--nav-h)}
+.nav-in{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr);height:var(--nav-h)}
 .nav button{background:none;border:0;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;min-height:44px;padding:6px 2px}
 .nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .nav button.on{color:var(--on-accent)}
 .nav button.on .pill{background:var(--accent)}
 .nav .pill{display:flex;align-items:center;justify-content:center;width:48px;height:28px;border-radius:99px}
+.nav button{min-width:0;white-space:nowrap}
+@media (max-width:359px){.nav button{font-size:11px}.nav .pill{width:42px}}
 
 .foot{ text-align:center;color:var(--muted);font-size:13px;margin-top:18px}
 .foot a{color:var(--muted)}
@@ -191,3 +193,14 @@ details .body{padding:0 14px 12px;color:var(--muted);font-size:15px}
 .disclaimer{border:1px solid var(--accent);border-left:5px solid var(--accent);background:linear-gradient(160deg,#22141a,var(--card))}
 .disclaimer p{margin:0;font-size:15px}
 .disclaimer b{color:var(--accent-light);text-transform:uppercase;letter-spacing:.6px;font-size:13px}
+
+/* parlor game tab */
+body.parlor,body.parlor #app{overflow:hidden}
+body.parlor #app{max-width:none;height:100vh;height:100dvh;padding:var(--safe-t) 0 calc(var(--nav-h) + var(--safe-b));display:flex;flex-direction:column}
+.parlor-bar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:2px 8px 2px 16px;background:var(--elev);border-bottom:1px solid var(--line)}
+.parlor-bar h1{margin:0;font-size:16px;line-height:1.2;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.parlor-bar h1 span{color:var(--accent-light)}
+.parlor-full{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 10px;border-radius:10px;color:var(--muted);font-size:13px;font-weight:600;text-decoration:none}
+.parlor-full:active{background:var(--card)}
+.parlor-full svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.parlor-frame{flex:1 1 auto;display:block;width:100%;min-height:0;border:0;background:var(--bg)}

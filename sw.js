@@ -1,5 +1,6 @@
 /* Paragon Tattoos Aftercare — offline service worker (relative paths for /paragon-aftercare/) */
-var VERSION = 'pt-aftercare-v4';
+var VERSION = 'pt-aftercare-v5';
+var SCOPE_PATH = new URL(self.registration.scope).pathname;
 var ASSETS = ['./', './index.html', './styles.css', './app.js', './vendor/qrcode.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 
@@ -16,6 +17,7 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.indexOf(SCOPE_PATH) !== 0) return; // Only this app's own files (never the /parlor/ game or other site apps).
   if (req.mode === 'navigate') {
     // Network first for pages so updates show up, cache fallback for offline (keeps ?shop= white-label URLs working offline).
     e.respondWith(fetch(req).then(function (res) {

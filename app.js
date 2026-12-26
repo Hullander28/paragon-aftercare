@@ -358,6 +358,7 @@
     applyTheme();
     var isShop = location.hash === '#shop';
     document.body.classList.toggle('shop', isShop);
+    document.body.classList.remove('parlor');
     if (isShop) { nav.hidden = true; document.body.classList.add('no-nav'); renderShop(); window.scrollTo(0, 0); return; }
     var t = active();
     if (!t || ui.adding || ui.editing) { nav.hidden = true; document.body.classList.add('no-nav'); renderOnboarding(ui.editing ? active() : null); window.scrollTo(0, 0); return; }
@@ -367,7 +368,20 @@
     if (tab === 'today') renderToday(t);
     else if (tab === 'timeline') renderTimeline(t);
     else if (tab === 'journal') renderJournal(t);
+    else if (tab === 'parlor') renderParlor();
     else renderCare(t);
+  }
+
+  /* Paragon Parlor game: the iframe is mounted only while this tab is open, so leaving the tab
+     removes it and stops the game audio. The game keeps its save in localStorage on this origin. */
+  var PARLOR_URL = 'https://hullander28.github.io/parlor/';
+  function renderParlor() {
+    document.body.classList.add('parlor');
+    app.innerHTML =
+      '<section class="parlor-bar"><h1>Paragon <span>Parlor</span></h1>' +
+      '<a class="parlor-full" href="' + PARLOR_URL + '" target="_blank" rel="noopener" aria-label="Open Paragon Parlor fullscreen in a new tab">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>Fullscreen</a></section>' +
+      '<iframe class="parlor-frame" id="parlorFrame" src="' + PARLOR_URL + '" title="Paragon Parlor game" allow="autoplay; fullscreen; web-share" loading="eager"></iframe>';
   }
 
   function switcher() {
