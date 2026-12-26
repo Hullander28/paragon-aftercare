@@ -1,7 +1,7 @@
 {
-  "name": "Paragon Tattoos Aftercare & Heal Tracker",
-  "short_name": "Aftercare",
-  "description": "Day-by-day tattoo aftercare checklist, healing timeline, photo check-ins and touch-up reminders.",
+  "name": "Paragon Aftercare",
+  "short_name": "Paragon Aftercare",
+  "description": "Paragon Aftercare: day-by-day tattoo aftercare checklist, healing timeline, photo check-ins and touch-up reminders.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

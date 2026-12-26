@@ -1,4 +1,4 @@
-# Paragon Tattoos Aftercare & Heal Tracker
+# Paragon Aftercare
 
 A zero-dependency, mobile-first static PWA for tattoo aftercare. Live: https://hullander28.github.io/paragon-aftercare/
 

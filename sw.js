@@ -1,5 +1,5 @@
-/* Paragon Tattoos Aftercare — offline service worker (relative paths for /paragon-aftercare/) */
-var VERSION = 'pt-aftercare-v5';
+/* Paragon Aftercare — offline service worker (relative paths for /paragon-aftercare/) */
+var VERSION = 'pt-aftercare-v6';
 var SCOPE_PATH = new URL(self.registration.scope).pathname;
 var ASSETS = ['./', './index.html', './styles.css', './app.js', './vendor/qrcode.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];

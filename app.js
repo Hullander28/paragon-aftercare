@@ -1,4 +1,4 @@
-/* Paragon Tattoos Aftercare & Heal Tracker — static PWA, no server, no dependencies. */
+/* Paragon Aftercare — static PWA, no server, no dependencies. */
 (function () {
   'use strict';
 
@@ -7,6 +7,7 @@
   var DB_NAME = 'pt-aftercare-photos';
   var TOUCHUP_DAY = 42;
 
+  var APP_NAME = 'Paragon Aftercare';
   var PARAGON = {
     shop: 'Paragon Tattoos',
     mono: 'PT',
@@ -90,7 +91,7 @@
     r.setProperty('--accent-deep', mix(s.accent, '#000000', 0.22));
     r.setProperty('--accent-light', lightenForDark(s.accent));
     r.setProperty('--on-accent', onAccent(s.accent));
-    document.title = s.shop + ' · Aftercare & Heal Tracker';
+    document.title = s.shop === PARAGON.shop ? APP_NAME : s.shop + ' · Aftercare';
   }
   function mapsUrl(s) {
     if (s.shop === PARAGON.shop && s.addr === PARAGON.addr) return 'https://www.google.com/maps/dir/?api=1&destination=Paragon+Tattoos%2C+1243+Joe+Frank+Harris+Pkwy+SE%2C+Cartersville%2C+GA+30120';
@@ -306,7 +307,7 @@
   function buildICS(t) {
     var s = studio(), today = todayStr(), start = t.date > today ? t.date : today;
     var end = addDays(t.date, TOUCHUP_DAY - 1), touch = end;
-    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//' + s.shop + '//Aftercare//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc(s.shop + ' Aftercare')];
+    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//' + s.shop + '//Aftercare//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc(s.shop === PARAGON.shop ? APP_NAME : s.shop + ' Aftercare')];
     var stamp = stampUTC();
     function alarm(desc) { return ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(desc), 'TRIGGER:PT0M', 'END:VALARM']; }
     if (start <= end) {
@@ -317,10 +318,10 @@
         'BEGIN:VEVENT', 'UID:' + t.id + '-daily@paragon-aftercare', 'DTSTAMP:' + stamp,
         'DTSTART:' + start.replace(/-/g, '') + 'T090000', 'DTEND:' + start.replace(/-/g, '') + 'T091500',
         'RRULE:FREQ=DAILY;COUNT=' + n,
-        'SUMMARY:' + icsEsc('Tattoo aftercare: ' + t.name),
-        'DESCRIPTION:' + icsEsc('Daily healing check for "' + t.name + '". Starting phase: ' + phase.title + '.\n' + tasks + '\nOpen your aftercare tracker to check off today\'s tasks.'),
+        'SUMMARY:' + icsEsc((s.shop === PARAGON.shop ? APP_NAME : s.shop + ' aftercare') + ': ' + t.name),
+        'DESCRIPTION:' + icsEsc('Daily healing check for "' + t.name + '". Starting phase: ' + phase.title + '.\n' + tasks + '\nOpen ' + (s.shop === PARAGON.shop ? APP_NAME : 'your aftercare tracker') + ' to check off today\'s tasks.'),
         'TRANSP:TRANSPARENT'
-      ], alarm('Tattoo aftercare: ' + t.name), ['END:VEVENT']);
+      ], alarm((s.shop === PARAGON.shop ? APP_NAME : s.shop + ' aftercare') + ': ' + t.name), ['END:VEVENT']);
     }
     if (touch >= today) {
       lines = lines.concat([
@@ -348,10 +349,10 @@
 
   function header(sub) {
     var s = studio();
-    return '<header class="top"><div class="mono" aria-hidden="true">' + esc(s.mono) + '</div><div class="brand"><h1>' + esc(s.shop) + '</h1><p>' + esc(sub || s.tag || 'Aftercare & Heal Tracker') + '</p></div></header>';
+    return '<header class="top"><div class="mono" aria-hidden="true">' + esc(s.mono) + '</div><div class="brand"><h1>' + esc(s.shop === PARAGON.shop ? APP_NAME : s.shop) + '</h1><p>' + esc(sub || s.tag || 'Aftercare') + '</p></div></header>';
   }
   function footer() {
-    return '<p class="foot">Aftercare &amp; Heal Tracker · <a href="#shop" id="shopLink">Studio QR</a></p>';
+    return '<p class="foot">' + esc(studio().shop === PARAGON.shop ? APP_NAME : studio().shop + ' · Aftercare') + ' · <a href="#shop" id="shopLink">Studio QR</a></p>';
   }
 
   function render() {
@@ -404,7 +405,7 @@
     var artistOpts = '<option value="">Choose your artist (optional)</option>' + (isParagon ? ARTISTS.map(function (a) { return '<option' + (artistSel === a ? ' selected' : '') + '>' + a + '</option>'; }).join('') : '') + '<option value="__other"' + (artistSel === '__other' ? ' selected' : '') + '>Other / type a name</option>';
     app.innerHTML = header() +
       '<section class="card hero">' +
-      (first ? '<p class="kicker">Aftercare &amp; Heal Tracker</p><h2>Welcome' + (v.client ? ', ' + esc(v.client) : '') + '! Let\'s heal that tattoo right.</h2><p class="muted">Set up your healing plan in about 20 seconds. Your daily checklist, timeline, photo journal and 6-week touch-up reminder are built from these answers.</p>'
+      (first ? '<p class="kicker">' + esc(studio().shop === PARAGON.shop ? APP_NAME : studio().shop + ' · Aftercare') + '</p><h2>Welcome' + (v.client ? ', ' + esc(v.client) : '') + '! Let\'s heal that tattoo right.</h2><p class="muted">Set up your healing plan in about 20 seconds. Your daily checklist, timeline, photo journal and 6-week touch-up reminder are built from these answers.</p>'
         : '<p class="kicker">' + (edit ? 'Edit tattoo' : 'New tattoo') + '</p><h2>' + (edit ? 'Update this tattoo' : 'Add another tattoo') + '</h2>') +
       '</section>' +
       '<form class="card" id="obForm" novalidate>' +
@@ -656,7 +657,7 @@
       '<p class="small muted">Scans open the aftercare app with this studio\'s name, colors and contact info. Everything runs in the browser — no account needed.</p></section>' +
       '<div class="print-only-wrap"><div class="counter" id="counterCard">' +
       '<div class="c-mono" id="cMono">' + esc(s.mono) + '</div><h2 id="cShop">' + esc(s.shop) + '</h2><p class="c-tag" id="cTag">' + esc(s.tag) + '</p>' +
-      '<h3>Scan for your tattoo aftercare guide</h3><p class="c-steps">Point your phone camera at the code and tap the link.</p>' +
+      '<h3 id="cScan">Scan for ' + esc(s.shop === PARAGON.shop ? APP_NAME : 'your tattoo aftercare guide') + '</h3><p class="c-steps">Point your phone camera at the code and tap the link.</p>' +
       '<div class="c-qr"><canvas id="qrCanvasCard" aria-label="QR code for counter card"></canvas></div>' +
       '<p class="c-steps"><b>Daily healing checklist · Photo journal · 6-week touch-up reminder</b></p>' +
       '<div class="c-info" id="cInfo"></div></div></div></div>' +
@@ -676,6 +677,7 @@
       if (fromPick) $('#sAccent').value = d.accent;
       $('.top .mono').textContent = d.mono; $('#cMono').textContent = d.mono;
       $('#cShop').textContent = d.shop; $('#cTag').textContent = d.tag;
+      $('#cScan').textContent = 'Scan for ' + (d.shop === PARAGON.shop ? APP_NAME : 'your tattoo aftercare guide');
       $('#cInfo').innerHTML = [d.phone, d.addr, d.hours].filter(Boolean).map(esc).join('<br>');
       var card = $('#counterCard'); card.style.borderColor = d.accent; $('#cMono').style.background = d.accent; $('#cMono').style.color = onAccent(d.accent);
       card.querySelector('h3').style.color = contrast(d.accent, '#ffffff') >= 3 ? d.accent : mix(d.accent, '#000000', 0.4);
