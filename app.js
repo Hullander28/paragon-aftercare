@@ -106,20 +106,22 @@
     { id: 1, from: 1, to: 3, label: 'Days 1–3', title: 'Fresh Ink & Wrap Care',
       desc: 'Your tattoo is an open wound. Keep it clean, protected and lightly moisturized.',
       dos: ['Wash your hands before touching it', 'Wash gently with lukewarm water and antibacterial, fragrance-free soap', 'Pat dry with a clean paper towel', 'Wear loose, clean clothing'],
+      ssDos: ['Wash your hands before touching it', 'Change SecondSkin on Day 1 and Day 3', 'When changing it, wash gently with antibacterial, fragrance-free soap and pat dry', 'Wear loose, clean clothing'],
       donts: ['No soaking: baths, pools, hot tubs, lakes', 'No picking, scratching or peeling', 'No gym sweat or heavy workouts', 'No direct sun or tanning'],
-      ss: 'Leave the SecondSkin / Saniderm film on. Fluid, ink and plasma pooling under the film in the first day or two is normal.',
+      ss: 'We advise changing SecondSkin 1 day, 3 days, and 5 days after the tattoo (Day 1, Day 3, and Day 5). Never wear a piece longer than 1 week. Do not apply lotion before applying a piece of SecondSkin. Fluid, ink and plasma pooling under the film is normal.',
       tr: 'Remove the bandage after the time your artist gave you (often 2–4 hours, sometimes overnight), then start gentle washing.' },
     { id: 2, from: 4, to: 10, label: 'Days 4–10', title: 'Peeling & Itching',
       desc: 'The top layer dries, flakes and itches like a sunburn. This is normal healing.',
       dos: ['Wash 2 times a day', 'Moisturize with a thin layer of unscented lotion', 'Tap or pat itches instead of scratching', 'Keep sleeping on clean sheets'],
+      ssDos: ['Change SecondSkin on Day 5', 'Once the film is off, wash gently and moisturize with a thin layer of unscented lotion', 'Tap or pat itches instead of scratching', 'Keep sleeping on clean sheets'],
       donts: ['Don\'t peel or pick flakes', 'Don\'t scratch with nails', 'No swimming or soaking', 'Avoid tight or rough fabric rubbing it'],
-      ss: 'If the film is still on, remove it around day 3–5 (or when your artist said): in a warm shower, peel it back slowly over itself like a bandage, never straight up.',
+      ss: 'Change SecondSkin on Day 5, the last scheduled change. After that, keep the piece on only as long as your artist advised, and never wear a piece longer than 1 week. To remove or change it, peel it back slowly over itself in a warm shower, like a bandage, never straight up. Do not apply lotion before applying a piece of SecondSkin.',
       tr: 'Expect flaking and light peeling. Keep moisturizing lightly so it doesn\'t crack.' },
     { id: 3, from: 11, to: 21, label: 'Days 11–21', title: 'Surface Settled & UV Care',
       desc: 'The surface looks healed and may look dull, cloudy or shiny. Deeper layers are still healing.',
       dos: ['Moisturize daily', 'Protect from the sun with clothing', 'Keep using gentle, fragrance-free products', 'Stay hydrated'],
       donts: ['No tanning beds', 'Don\'t scrub or exfoliate the area', 'Avoid harsh products, retinoids or perfume on it', 'Don\'t pick any remaining dry spots'],
-      ss: 'Once the film is off and skin has closed, treat it like any healing tattoo: gentle wash, light moisture.',
+      ss: 'The SecondSkin should be off by now, since no piece should be worn longer than 1 week. Once the film is off and skin has closed, treat it like any healing tattoo: gentle wash with antibacterial, fragrance-free soap and a thin layer of unscented lotion.',
       tr: 'Keep the routine light: wash, dry, thin moisturizer.' },
     { id: 4, from: 22, to: 999, label: 'Weeks 4–6', title: 'Deep Healing & Touch-Up Window',
       desc: 'Fully settled around week 6. Check for light spots or gaps that may need a touch-up.',
@@ -132,16 +134,21 @@
     return '<aside class="card disclaimer" role="note"><p><b>Note:</b> ' + esc(s.shop) + ' advises against using Aquaphor or A&amp;D ointment. Use antibacterial, fragrance-free soap to wash and unscented lotion to moisturize.</p></aside>';
   }
 
+  function ssNote() {
+    return '<aside class="card disclaimer" role="note"><p class="kicker" style="margin:0 0 4px">SecondSkin / Saniderm schedule</p><p><b>We advise changing SecondSkin 1 day, 3 days, and 5 days after the tattoo (Day 1, Day 3, and Day 5).</b> Never wear a piece longer than 1 week. Do not apply lotion before applying a piece of SecondSkin.</p></aside>';
+  }
+
   function phaseFor(day) { for (var i = 0; i < PHASES.length; i++) if (day <= PHASES[i].to) return PHASES[i]; return PHASES[3]; }
 
   function tasksFor(t, day) {
     var ss = isSecond(t), L = [];
     function a(id, title, d) { L.push({ id: id, title: title, d: d }); }
+    var SS_CHANGE = 'We advise changing SecondSkin 1 day, 3 days, and 5 days after the tattoo (Day 1, Day 3, and Day 5). Peel the old piece back slowly over itself in a warm shower, wash gently with antibacterial, fragrance-free soap and pat dry, then apply a fresh piece. Do not apply lotion before applying a piece of SecondSkin. Never wear a piece longer than 1 week.';
     if (day < 1) return [];
     if (day <= 3) {
       if (ss) {
-        if (day === 1) a('ss-leave', 'Leave the SecondSkin on', 'Keep the film sealed unless your artist told you otherwise.');
-        else a('ss-check', 'Check the SecondSkin seal', 'Edges lifting a little is okay. If fluid leaks out past the edge, remove it, wash and follow traditional care.');
+        if (day === 1 || day === 3) a('ss-change', 'Change your SecondSkin today', SS_CHANGE);
+        else a('ss-check', 'Check the SecondSkin seal', 'Edges lifting a little is okay. If fluid leaks out past the edge, change the piece: wash, pat dry and apply a fresh piece without lotion underneath. Your next scheduled change is Day 3.');
         a('wash-hands', 'Wash hands before touching', 'Only touch the area with clean hands.');
         a('shower', 'Shower normally, no soaking', 'The film is water-resistant, but don\'t soak it in a bath, pool or hot tub.');
         a('pat', 'Pat the film dry', 'Gently pat with a clean towel after showering.');
@@ -157,14 +164,23 @@
         a('nosun', 'Keep it out of the sun', 'Cover with loose clothing when outdoors.');
       }
     } else if (day <= 10) {
-      if (ss && day <= 5) a('ss-remove', 'Remove SecondSkin when ready', 'Around day 3–5 or as your artist said. Peel back slowly in a warm shower, pulling the film over itself.');
-      a('wash-hands', 'Wash hands before touching', 'Clean hands only.');
-      a('wash', 'Wash gently twice today', 'Lukewarm water and antibacterial, fragrance-free soap.');
-      a('moist', 'Moisturize with a thin layer', 'Unscented lotion 2–3 times a day, especially when it feels tight.');
-      a('nopick', 'Don\'t scratch or pick peeling skin', 'Itching and flaking are normal. Tap it or add a little lotion.');
+      if (ss && day === 4) a('ss-check', 'Check the SecondSkin seal', 'Edges lifting a little is okay. If fluid leaks out past the edge, change the piece: wash, pat dry and apply a fresh piece without lotion underneath. Your next scheduled change is Day 5.');
+      if (ss && day === 5) a('ss-change', 'Change your SecondSkin today', SS_CHANGE);
+      if (ss && day > 5) a('ss-remove', 'Remove SecondSkin before this piece has been on for 1 week', 'Day 5 was the last scheduled change. Never wear a piece longer than 1 week. When it comes off, peel it back slowly in a warm shower, pulling the film over itself.');
+      if (!(ss && day <= 5)) {
+        a('wash-hands', 'Wash hands before touching', 'Clean hands only.');
+        a('wash', 'Wash gently twice today', 'Lukewarm water and antibacterial, fragrance-free soap.');
+        a('moist', 'Moisturize with a thin layer', ss ? 'Once the SecondSkin is off, use unscented lotion 2–3 times a day, especially when it feels tight. Do not apply lotion before applying a piece of SecondSkin.' : 'Unscented lotion 2–3 times a day, especially when it feels tight.');
+      } else {
+        a('wash-hands', 'Wash hands before touching', 'Only touch the area with clean hands.');
+        a('shower', 'Shower normally, no soaking', 'The film is water-resistant, but don\'t soak it in a bath, pool or hot tub.');
+        a('pat', 'Pat the film dry', 'Gently pat with a clean towel after showering.');
+      }
+      a('nopick', 'Don\'t scratch or pick peeling skin', ss && day <= 10 ? 'Itching and flaking are normal. Tap or pat it gently. If the SecondSkin is still on, pat through the film; once it is off, you can add a little unscented lotion. Do not apply lotion before applying a piece of SecondSkin.' : 'Itching and flaking are normal. Tap it or add a little lotion.');
       a('nosun', 'Keep it out of the sun', 'No tanning. Cover with loose clothing.');
       a('noswim', 'Skip swimming and soaking', 'No pools, hot tubs, baths or lakes until healed.');
     } else if (day <= 21) {
+      if (ss && day <= 12) a('ss-remove', 'Make sure the SecondSkin is off', 'Never wear a piece longer than 1 week, so the piece applied on Day 5 should be off by now. If it is still on, peel it back slowly in a warm shower, pulling the film over itself.');
       a('wash', 'Wash gently once or twice', 'Keep it clean with antibacterial, fragrance-free soap.');
       a('moist', 'Moisturize daily', 'The surface can feel dry or look cloudy while deeper layers heal.');
       a('uv', 'Protect from UV', 'Cover with clothing. Once fully closed, sunscreen is okay if you\'ll be outside.');
@@ -442,6 +458,7 @@
         '</ul></section>';
     }
     html += productNote(s);
+    if (isSecond(t)) html += ssNote();
     html += '<section class="card"><h3>' + esc(phase.title) + '</h3><p class="note">' + esc(isSecond(t) ? phase.ss : phase.tr) + '</p><p class="muted" style="margin:0">' + esc(phase.desc) + '</p></section>' +
       '<section class="card"><h3>Care reminders</h3><p class="muted small">Add a daily 9:00 AM aftercare reminder through day 42, plus your 6-week touch-up check on ' + esc(fmtDate(addDays(t.date, TOUCHUP_DAY - 1))) + '.</p>' +
       '<button type="button" class="btn primary block" id="icsBtn">Add Reminders to Calendar</button><p class="small muted" style="margin:6px 0 0">Downloads a calendar file. Open it to add to iPhone Calendar or Google Calendar.</p></section>' +
@@ -482,12 +499,13 @@
     app.innerHTML = header() + switcher() +
       '<section class="card hero"><p class="kicker">Healing timeline</p><h2>' + esc(t.name) + '</h2><p class="muted">Tattooed ' + esc(fmtDate(t.date)) + ' · ' + (day < 1 ? 'Coming up' : 'Day ' + day) + ' · ' + (isSecond(t) ? 'SecondSkin / Saniderm' : 'Traditional wrap') + '</p></section>' +
       productNote(studio()) +
+      (isSecond(t) ? ssNote() : '') +
       '<section class="card"><ol class="phases">' + PHASES.map(function (p) {
         var cls = day > p.to ? 'past' : (day >= p.from ? 'current' : '');
         return '<li class="phase ' + cls + '"><div class="ph">' + (cls === 'current' ? '<span class="badge">You are here</span>' : '') +
           '<p class="kicker" style="margin:0">' + esc(p.label) + '</p><h3>' + esc(p.title) + '</h3><p class="muted small" style="margin:0 0 6px">' + esc(p.desc) + '</p>' +
           '<p class="small" style="margin:0 0 8px"><b>' + (isSecond(t) ? 'SecondSkin: ' : 'Wrap: ') + '</b>' + esc(isSecond(t) ? p.ss : p.tr) + '</p>' +
-          '<div class="dd"><div class="do"><h4>Do</h4><ul>' + p.dos.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' +
+          '<div class="dd"><div class="do"><h4>Do</h4><ul>' + (isSecond(t) && p.ssDos ? p.ssDos : p.dos).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' +
           '<div class="dont"><h4>Don\'t</h4><ul>' + p.donts.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></div></div></li>';
       }).join('') + '</ol></section>' +
       '<section class="card"><h2>Is This Normal?</h2><p class="muted small">Tap a line to read more. When in doubt, call the studio.</p>' +
