@@ -186,3 +186,8 @@ details .body{padding:0 14px 12px;color:var(--muted);font-size:15px}
   .counter{border-width:8px;max-width:6.5in;margin:0 auto;page-break-inside:avoid}
   .counter .c-qr canvas{width:3.4in;height:3.4in}
 }
+
+/* product disclaimer */
+.disclaimer{border:1px solid var(--accent);border-left:5px solid var(--accent);background:linear-gradient(160deg,#22141a,var(--card))}
+.disclaimer p{margin:0;font-size:15px}
+.disclaimer b{color:var(--accent-light);text-transform:uppercase;letter-spacing:.6px;font-size:13px}

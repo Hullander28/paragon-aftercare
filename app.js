@@ -105,7 +105,7 @@
   var PHASES = [
     { id: 1, from: 1, to: 3, label: 'Days 1–3', title: 'Fresh Ink & Wrap Care',
       desc: 'Your tattoo is an open wound. Keep it clean, protected and lightly moisturized.',
-      dos: ['Wash your hands before touching it', 'Wash gently with lukewarm water and fragrance-free soap', 'Pat dry with a clean paper towel', 'Wear loose, clean clothing'],
+      dos: ['Wash your hands before touching it', 'Wash gently with lukewarm water and antibacterial, fragrance-free soap', 'Pat dry with a clean paper towel', 'Wear loose, clean clothing'],
       donts: ['No soaking: baths, pools, hot tubs, lakes', 'No picking, scratching or peeling', 'No gym sweat or heavy workouts', 'No direct sun or tanning'],
       ss: 'Leave the SecondSkin / Saniderm film on. Fluid, ink and plasma pooling under the film in the first day or two is normal.',
       tr: 'Remove the bandage after the time your artist gave you (often 2–4 hours, sometimes overnight), then start gentle washing.' },
@@ -128,6 +128,10 @@
       ss: 'Color can look slightly muted until the skin fully settles.',
       tr: 'Color can look slightly muted until the skin fully settles.' }
   ];
+  function productNote(s) {
+    return '<aside class="card disclaimer" role="note"><p><b>Note:</b> ' + esc(s.shop) + ' advises against using Aquaphor or A&amp;D ointment. Use antibacterial, fragrance-free soap to wash and unscented lotion to moisturize.</p></aside>';
+  }
+
   function phaseFor(day) { for (var i = 0; i < PHASES.length; i++) if (day <= PHASES[i].to) return PHASES[i]; return PHASES[3]; }
 
   function tasksFor(t, day) {
@@ -146,22 +150,22 @@
       } else {
         if (day === 1) a('tr-remove', 'Remove the bandage when advised', 'Usually 2–4 hours after your session, or as your artist said.');
         a('wash-hands', 'Wash hands before touching', 'Only touch the area with clean hands.');
-        a('wash', day === 1 ? 'Wash gently with fragrance-free soap' : 'Wash gently 2–3 times today', 'Lukewarm water, mild soap, fingertips only. Rinse well.');
+        a('wash', day === 1 ? 'Wash gently with antibacterial, fragrance-free soap' : 'Wash gently 2–3 times today', 'Lukewarm water, antibacterial, fragrance-free soap, fingertips only. Rinse well.');
         a('dry', 'Pat dry with a clean paper towel', 'Don\'t rub. Let it air dry a few minutes.');
-        a('moist', 'Apply a very thin layer of ointment', 'Unscented tattoo ointment or plain moisturizer. A little goes a long way.');
+        a('moist', 'Apply a very thin layer of unscented lotion', 'A little goes a long way.');
         a('loose', 'Wear loose, clean clothing', 'Avoid rubbing and tight waistbands or straps.');
         a('nosun', 'Keep it out of the sun', 'Cover with loose clothing when outdoors.');
       }
     } else if (day <= 10) {
       if (ss && day <= 5) a('ss-remove', 'Remove SecondSkin when ready', 'Around day 3–5 or as your artist said. Peel back slowly in a warm shower, pulling the film over itself.');
       a('wash-hands', 'Wash hands before touching', 'Clean hands only.');
-      a('wash', 'Wash gently twice today', 'Lukewarm water and fragrance-free soap.');
+      a('wash', 'Wash gently twice today', 'Lukewarm water and antibacterial, fragrance-free soap.');
       a('moist', 'Moisturize with a thin layer', 'Unscented lotion 2–3 times a day, especially when it feels tight.');
       a('nopick', 'Don\'t scratch or pick peeling skin', 'Itching and flaking are normal. Tap it or add a little lotion.');
       a('nosun', 'Keep it out of the sun', 'No tanning. Cover with loose clothing.');
       a('noswim', 'Skip swimming and soaking', 'No pools, hot tubs, baths or lakes until healed.');
     } else if (day <= 21) {
-      a('wash', 'Wash gently once or twice', 'Keep it clean with mild soap.');
+      a('wash', 'Wash gently once or twice', 'Keep it clean with antibacterial, fragrance-free soap.');
       a('moist', 'Moisturize daily', 'The surface can feel dry or look cloudy while deeper layers heal.');
       a('uv', 'Protect from UV', 'Cover with clothing. Once fully closed, sunscreen is okay if you\'ll be outside.');
       a('gentle', 'Skip scrubs and harsh products', 'No exfoliating, retinoids or perfumed lotions on the tattoo.');
@@ -437,6 +441,7 @@
         tasks.map(function (k) { var on = done.indexOf(k.id) >= 0; return '<li><label class="task' + (on ? ' done' : '') + '"><input type="checkbox" data-task="' + k.id + '"' + (on ? ' checked' : '') + '><span class="box" aria-hidden="true"></span><span><span class="t">' + esc(k.title) + '</span><br><span class="d">' + esc(k.d) + '</span></span></label></li>'; }).join('') +
         '</ul></section>';
     }
+    html += productNote(s);
     html += '<section class="card"><h3>' + esc(phase.title) + '</h3><p class="note">' + esc(isSecond(t) ? phase.ss : phase.tr) + '</p><p class="muted" style="margin:0">' + esc(phase.desc) + '</p></section>' +
       '<section class="card"><h3>Care reminders</h3><p class="muted small">Add a daily 9:00 AM aftercare reminder through day 42, plus your 6-week touch-up check on ' + esc(fmtDate(addDays(t.date, TOUCHUP_DAY - 1))) + '.</p>' +
       '<button type="button" class="btn primary block" id="icsBtn">Add Reminders to Calendar</button><p class="small muted" style="margin:6px 0 0">Downloads a calendar file. Open it to add to iPhone Calendar or Google Calendar.</p></section>' +
@@ -476,6 +481,7 @@
     var day = healDay(t);
     app.innerHTML = header() + switcher() +
       '<section class="card hero"><p class="kicker">Healing timeline</p><h2>' + esc(t.name) + '</h2><p class="muted">Tattooed ' + esc(fmtDate(t.date)) + ' · ' + (day < 1 ? 'Coming up' : 'Day ' + day) + ' · ' + (isSecond(t) ? 'SecondSkin / Saniderm' : 'Traditional wrap') + '</p></section>' +
+      productNote(studio()) +
       '<section class="card"><ol class="phases">' + PHASES.map(function (p) {
         var cls = day > p.to ? 'past' : (day >= p.from ? 'current' : '');
         return '<li class="phase ' + cls + '"><div class="ph">' + (cls === 'current' ? '<span class="badge">You are here</span>' : '') +
