@@ -370,6 +370,7 @@
     else if (tab === 'timeline') renderTimeline(t);
     else if (tab === 'journal') renderJournal(t);
     else if (tab === 'parlor') renderParlor();
+    else if (tab === 'messages') renderMessages(t);
     else renderCare(t);
   }
 
@@ -700,8 +701,197 @@
     $('#resetWL').onclick = function () { shopDraft = null; state.studio = null; save(); history.replaceState(null, '', location.pathname + '#shop'); render(); toast('Reset to Paragon Tattoos.'); };
   }
 
+
+  /* ---------------- Messages (v8): free 2-way chat with your artist or Camille at the Front Desk ----------------
+     Talks to Paragon Ink at https://paragon-demo-live.fly.dev/api/aftercare. The private thread token stays in
+     localStorage on this device only. No SMS, no email, no account needed. */
+  var CHAT_API = 'https://paragon-demo-live.fly.dev/api/aftercare';
+  var CHAT_KEY = 'pt-aftercare-chat-v1';
+  var CHAT_FALLBACK_ARTISTS = [
+    { id: null, name: 'Steven Hullander' }, { id: null, name: 'Adam Smith' }, { id: null, name: 'Megan Janisch' },
+    { id: null, name: 'Abigail Ellison' }, { id: null, name: 'Logan Polick (Sharkbait)' }, { id: null, name: 'Alex Payne' },
+    { id: null, name: 'Lily Morley' }
+  ];
+  var DESK_OPTION = 'No artist chosen (Camille · Front Desk)';
+  var chat = { artists: null, thread: null, messages: [], timer: null, pending: null, starting: false, sending: false, error: '', loaded: false, missing: false };
+
+  function chatSaved() { try { var s = JSON.parse(localStorage.getItem(CHAT_KEY) || 'null'); return s && s.thread_id && s.token ? s : null; } catch (e) { return null; } }
+  function chatSave(s) { try { if (s) localStorage.setItem(CHAT_KEY, JSON.stringify(s)); else localStorage.removeItem(CHAT_KEY); } catch (e) {} }
+  function chatReq(method, path, body, token) {
+    var opt = { method: method, headers: {}, mode: 'cors', credentials: 'omit', cache: 'no-store' };
+    if (token) opt.headers['X-Aftercare-Token'] = token;
+    if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    return fetch(CHAT_API + path, opt).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { var e = new Error(j.error || ('Request failed (' + r.status + ')')); e.status = r.status; throw e; }
+        return j;
+      });
+    }, function () { var e = new Error('Could not reach the studio. Check your connection and try again.'); e.offline = true; throw e; });
+  }
+  function chatArtists() {
+    if (chat.artists) return Promise.resolve(chat.artists);
+    return chatReq('GET', '/artists').then(function (j) { chat.artists = (j.artists && j.artists.length) ? j.artists : CHAT_FALLBACK_ARTISTS; return chat.artists; },
+      function () { return CHAT_FALLBACK_ARTISTS; });
+  }
+  function deskLabel(label) {
+    label = String(label || '');
+    return /front desk/i.test(label) ? 'Camille · Front Desk' : label;
+  }
+  function chatTime(s) {
+    try { var d = new Date(s); if (isNaN(d)) return ''; return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; }
+  }
+  function blobToDataURL(b) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsDataURL(b); }); }
+
+  function chatPhotoInto(img, path, token) {
+    fetch(CHAT_API.replace(/\/api\/aftercare$/, '') + path, { headers: { 'X-Aftercare-Token': token }, mode: 'cors', credentials: 'omit', cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('photo'); return r.blob(); })
+      .then(function (b) { var u = URL.createObjectURL(b); img.src = u; img.onclick = function () { window.open(u, '_blank', 'noopener'); }; })
+      .catch(function () { img.alt = 'Photo unavailable'; img.classList.add('broken'); });
+  }
+
+  function renderMessages(t) {
+    stopChatPoll();
+    var saved = chatSaved();
+    if (saved && !chat.starting) { renderChatThread(t, saved); return; }
+    chatArtists().then(function (artists) {
+      if (tab !== 'messages') return;
+      var pick = '';
+      var mine = String(t.artist || '').trim().toLowerCase();
+      var opts = '<option value="">' + esc(DESK_OPTION) + '</option>' + artists.map(function (a, i) {
+        var nm = String(a.name || '');
+        var sel = mine && (nm.toLowerCase() === mine || nm.toLowerCase().split(' ')[0] === mine.split(' ')[0] || (mine === 'megan stiles' && /megan/.test(nm.toLowerCase()))) ? ' selected' : '';
+        return '<option value="' + i + '"' + sel + '>' + esc(nm) + '</option>';
+      }).join('');
+      app.innerHTML = header('Messages') +
+        '<section class="card hero"><p class="kicker">Free messaging</p><h2>Message your artist</h2>' +
+        '<p class="muted">Send a question or a healing photo straight to your artist. If you don\'t pick an artist, your message goes to Camille at the Front Desk, who can help or pass it to your artist.</p></section>' +
+        '<section class="card"><div class="field"><label for="chName">Your name</label><input type="text" id="chName" maxlength="80" value="' + esc(t.client || '') + '" placeholder="Your name" autocomplete="name"></div>' +
+        '<div class="field"><label for="chTat">Tattoo</label><input type="text" id="chTat" maxlength="120" value="' + esc(t.name || '') + '"></div>' +
+        '<div class="field"><label for="chArtist">Who should get your message?</label><select id="chArtist">' + opts + '</select></div>' +
+        '<div class="field"><label for="chBody">Message</label><textarea id="chBody" maxlength="2000" rows="4" placeholder="Hi! I have a question about my tattoo…"></textarea></div>' +
+        '<input type="file" accept="image/*" id="chPhotoIn" class="sr" tabindex="-1">' +
+        '<div class="btn-row"><button type="button" class="btn" id="chPhotoBtn">📷 Add photo</button><button type="button" class="btn primary" id="chStart">Start conversation</button></div>' +
+        '<div id="chPending" class="chat-pending" hidden></div><p class="small muted" id="chStat" role="status"></p>' +
+        (saved ? '<p class="small"><button type="button" class="link-btn" id="chBack">Back to my conversation</button></p>' : '') +
+        '</section>' + footer();
+      bindChatPhoto('#chPhotoIn', '#chPhotoBtn', '#chPending');
+      $('#chStart').onclick = function () {
+        var name = $('#chName').value.trim();
+        if (!name) { toast('Please enter your name.'); $('#chName').focus(); return; }
+        var body = $('#chBody').value.trim();
+        if (!body && !chat.pending) { toast('Type a message or add a photo.'); return; }
+        var idx = $('#chArtist').value;
+        var a = idx === '' ? null : artists[Number(idx)];
+        var payload = { client_name: name, tattoo_name: $('#chTat').value.trim(), body: body };
+        if (a) { if (a.id) payload.artist_id = a.id; payload.artist_name = a.name; }
+        var btn = $('#chStart'); btn.disabled = true; $('#chStat').textContent = 'Sending…';
+        (chat.pending ? blobToDataURL(chat.pending.blob) : Promise.resolve(null)).then(function (durl) {
+          if (durl) payload.photo_data = durl;
+          return chatReq('POST', '/threads', payload);
+        }).then(function (j) {
+          chatSave({ thread_id: j.thread_id, token: j.token });
+          chat.pending = null; chat.starting = false; chat.thread = j; chat.messages = j.messages || []; chat.loaded = true;
+          render();
+        }).catch(function (e) { btn.disabled = false; $('#chStat').textContent = e.message; });
+      };
+      if ($('#chBack')) $('#chBack').onclick = function () { chat.starting = false; chat.pending = null; render(); };
+    });
+  }
+
+  function bindChatPhoto(inSel, btnSel, boxSel) {
+    var input = $(inSel); if (!input) return;
+    $(btnSel).onclick = function () { input.click(); };
+    input.onchange = function () {
+      var f = input.files && input.files[0]; if (!f) return;
+      var box = $(boxSel); box.hidden = false; box.textContent = 'Preparing photo…';
+      compress(f, 1400).then(function (r) {
+        chat.pending = r;
+        box.innerHTML = '<img alt="Photo to send" src="' + urlFor(r.blob) + '"><span class="small muted">' + Math.round(r.blob.size / 1024) + ' KB</span> <button type="button" class="link-btn" id="chPhotoClear">Remove</button>';
+        $('#chPhotoClear').onclick = function () { chat.pending = null; box.hidden = true; box.innerHTML = ''; };
+      }).catch(function () { chat.pending = null; box.textContent = 'Sorry, that photo couldn\'t be read. Try a JPEG or PNG.'; });
+      input.value = '';
+    };
+  }
+
+  function chatBubbles(saved) {
+    if (!chat.messages.length) return '<p class="empty">No messages yet. Say hello!</p>';
+    return chat.messages.map(function (m) {
+      var me = m.sender_type === 'client';
+      return '<div class="bubble ' + (me ? 'me' : 'them') + '"><div class="b-meta">' + esc(me ? 'You' : (m.sender_name || 'Paragon')) + ' · ' + esc(chatTime(m.created_at)) + '</div>' +
+        (m.body ? '<div class="b-body">' + esc(m.body) + '</div>' : '') +
+        (m.photo_url ? '<img class="b-photo" alt="Photo from ' + esc(me ? 'you' : (m.sender_name || 'Paragon')) + '" data-photo="' + esc(m.photo_url.split('?')[0]) + '">' : '') + '</div>';
+    }).join('');
+  }
+  function fillChatPhotos(saved) {
+    $$('img[data-photo]').forEach(function (img) { if (!img.getAttribute('src')) chatPhotoInto(img, img.dataset.photo, saved.token); });
+  }
+
+  function renderChatThread(t, saved) {
+    app.innerHTML = header('Messages') +
+      '<section class="card chat-head"><div><p class="kicker" style="margin:0">Your conversation</p><h2 id="chWith" style="margin:2px 0 0">' + (chat.thread ? 'Messaging ' + esc(deskLabel(chat.thread.assigned_label)) : 'Loading…') + '</h2>' +
+      '<p class="small muted" id="chSub" style="margin:4px 0 0"></p></div><button type="button" class="btn small-btn" id="chRefresh">Refresh</button></section>' +
+      '<section class="card chat-log" id="chLog" aria-live="polite"><p class="empty">Loading…</p></section>' +
+      '<section class="card chat-compose"><label class="sr" for="chReply">Your message</label><textarea id="chReply" maxlength="2000" rows="2" placeholder="Write a message…"></textarea>' +
+      '<input type="file" accept="image/*" id="chPhotoIn" class="sr" tabindex="-1">' +
+      '<div class="btn-row" style="margin-top:8px"><button type="button" class="btn" id="chPhotoBtn">📷 Add photo</button><button type="button" class="btn primary" id="chSend">Send</button></div>' +
+      '<div id="chPending" class="chat-pending" hidden></div><p class="small muted" id="chStat" role="status"></p>' +
+      '<p class="small muted" style="margin-bottom:0">Free messaging over the internet. For emergencies or signs of infection, contact a medical professional. <button type="button" class="link-btn" id="chNew">Start a new conversation</button></p></section>' + footer();
+    bindChatPhoto('#chPhotoIn', '#chPhotoBtn', '#chPending');
+    $('#chRefresh').onclick = function () { chatLoad(saved, true); };
+    $('#chSend').onclick = function () { chatSend(saved); };
+    $('#chReply').onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 820) { e.preventDefault(); chatSend(saved); } };
+    $('#chNew').onclick = function () { if (confirm('Start a new conversation? Your current conversation stays with the studio, but this phone will open a fresh one.')) { chatSave(null); chat.thread = null; chat.messages = []; chat.loaded = false; chat.pending = null; render(); } };
+    if (chat.loaded) paintChat(saved);
+    chatLoad(saved, false);
+    chat.timer = setInterval(function () { if (tab === 'messages' && !document.hidden && chatSaved()) chatLoad(saved, false); else if (tab !== 'messages') stopChatPoll(); }, 10000);
+  }
+  function stopChatPoll() { if (chat.timer) { clearInterval(chat.timer); chat.timer = null; } }
+
+  function paintChat(saved) {
+    var log = $('#chLog'); if (!log) return;
+    var nearBottom = true;
+    if (chat.thread) {
+      $('#chWith').textContent = 'Messaging ' + deskLabel(chat.thread.assigned_label);
+      $('#chSub').textContent = (chat.thread.tattoo_name ? chat.thread.tattoo_name + ' · ' : '') + (chat.thread.status === 'closed' ? 'Closed by the studio' : 'Replies show up here');
+    }
+    var html = chatBubbles(saved);
+    if (log.innerHTML !== html && !log.querySelector('.chat-err-only')) { log.innerHTML = html; fillChatPhotos(saved); if (nearBottom) log.scrollTop = log.scrollHeight; }
+    else fillChatPhotos(saved);
+  }
+
+  function chatLoad(saved, manual) {
+    return chatReq('GET', '/threads/' + encodeURIComponent(saved.thread_id) + '/messages', undefined, saved.token).then(function (j) {
+      chat.thread = j; chat.messages = j.messages || []; chat.loaded = true;
+      if (tab === 'messages') paintChat(saved);
+      if (manual) toast('Up to date.');
+    }).catch(function (e) {
+      if (e.status === 403 || e.status === 404) {
+        var log = $('#chLog'); if (log) log.innerHTML = '<p class="empty chat-err-only">This conversation is no longer available on this device. <button type="button" class="link-btn" id="chRestart">Start a new conversation</button></p>';
+        if ($('#chRestart')) $('#chRestart').onclick = function () { chatSave(null); chat.loaded = false; render(); };
+        stopChatPoll();
+        return;
+      }
+      if (manual || !chat.loaded) { var st = $('#chStat'); if (st) st.textContent = e.message; }
+    });
+  }
+
+  function chatSend(saved) {
+    if (chat.sending) return;
+    var body = $('#chReply').value.trim();
+    if (!body && !chat.pending) { toast('Type a message or add a photo.'); return; }
+    chat.sending = true; $('#chSend').disabled = true; $('#chStat').textContent = 'Sending…';
+    (chat.pending ? blobToDataURL(chat.pending.blob) : Promise.resolve(null)).then(function (durl) {
+      var payload = { body: body }; if (durl) payload.photo_data = durl;
+      return chatReq('POST', '/threads/' + encodeURIComponent(saved.thread_id) + '/messages', payload, saved.token);
+    }).then(function () {
+      chat.sending = false; chat.pending = null; $('#chReply').value = ''; $('#chStat').textContent = '';
+      var box = $('#chPending'); if (box) { box.hidden = true; box.innerHTML = ''; }
+      return chatLoad(saved, false);
+    }).catch(function (e) { chat.sending = false; var b = $('#chSend'); if (b) b.disabled = false; var st = $('#chStat'); if (st) st.textContent = e.message; });
+  }
+
   /* ---------------- boot ---------------- */
-  nav.addEventListener('click', function (e) { var b = e.target.closest('button[data-tab]'); if (!b) return; tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
+  nav.addEventListener('click', function (e) { var b = e.target.closest('button[data-tab]'); if (!b) return; if (tab === 'messages' && b.dataset.tab !== 'messages') stopChatPoll(); tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
   window.addEventListener('hashchange', function () { render(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && location.hash !== '#shop' && active() && !ui.adding && !ui.editing && tab === 'today') render(); });
 
