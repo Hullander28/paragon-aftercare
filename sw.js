@@ -1,8 +1,9 @@
 /* Paragon Aftercare — offline service worker (relative paths for /paragon-aftercare/) */
-var VERSION = 'pt-aftercare-v6';
+var VERSION = 'pt-aftercare-v7';
 var SCOPE_PATH = new URL(self.registration.scope).pathname;
 var ASSETS = ['./', './index.html', './styles.css', './app.js', './vendor/qrcode.js', './manifest.webmanifest',
-  './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
+  './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
+  './privacy.html', './support.html'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));
@@ -20,6 +21,16 @@ self.addEventListener('fetch', function (e) {
   if (url.pathname.indexOf(SCOPE_PATH) !== 0) return; // Only this app's own files (never the /parlor/ game or other site apps).
   if (req.mode === 'navigate') {
     // Network first for pages so updates show up, cache fallback for offline (keeps ?shop= white-label URLs working offline).
+    // Standalone pages (privacy policy, support) are cached under their own URL, never as the app shell.
+    var page = /\/(privacy|support)\.html$/.exec(url.pathname);
+    if (page) {
+      var pageKey = './' + page[1] + '.html';
+      e.respondWith(fetch(req).then(function (res) {
+        if (res && res.ok) { var pc = res.clone(); caches.open(VERSION).then(function (c) { c.put(pageKey, pc); }); }
+        return res;
+      }).catch(function () { return caches.match(pageKey).then(function (r) { return r || caches.match('./index.html'); }); }));
+      return;
+    }
     e.respondWith(fetch(req).then(function (res) {
       var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put('./index.html', copy); }); return res;
     }).catch(function () { return caches.match('./index.html').then(function (r) { return r || caches.match('./'); }); }));
