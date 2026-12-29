@@ -24,7 +24,7 @@ Refresh the local game files with:
 ./scripts/bundle-offline.sh
 ```
 
-The script clones/builds [Hullander28/parlor](https://github.com/Hullander28/parlor), copies the playable build into `parlor/`, recompresses JPG art at quality 78, and checks for missing assets or unexpected external URLs. Commit the updated `parlor/` folder after running it.
+The script clones/builds [Hullander28/parlor](https://github.com/Hullander28/parlor), copies the playable build into `parlor/`, recompresses JPG art at quality 78, and checks for missing assets or unexpected external URLs. It leaves out Parlor's own `sw.js` and disables that game's service-worker registration so Aftercare's worker remains the only offline cache for `./parlor/`. Commit the updated `parlor/` folder after running it.
 
 ## Native app packaging
 

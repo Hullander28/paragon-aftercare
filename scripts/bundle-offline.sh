@@ -51,15 +51,17 @@ if [[ ! -f "$CACHE/dist/index.html" ]]; then
   exit 1
 fi
 
-echo "==> Copying build into $DEST"
+PARLOR_SHA="$(git -C "$CACHE" rev-parse HEAD)"
+echo "==> Copying build $PARLOR_SHA into $DEST"
 rm -rf "$DEST"
 mkdir -p "$DEST"
-# Ship the playable game only. Skip Parlor's own privacy page (external policy links)
-# and any source maps.
-python3 - "$CACHE/dist" "$DEST" <<'PY'
+# Ship the playable game only. Skip Parlor's own privacy page (external policy links),
+# source maps, and Parlor's service worker. Aftercare owns offline caching for the
+# embedded game so two workers cannot fight over scope or delete each other's caches.
+python3 - "$CACHE/dist" "$DEST" "$PARLOR_SHA" <<'PY'
 import os, shutil, sys
-src, dest = sys.argv[1], sys.argv[2]
-skip_names = {"privacy.html", ".DS_Store"}
+src, dest, sha = sys.argv[1], sys.argv[2], sys.argv[3]
+skip_names = {"privacy.html", "sw.js", ".DS_Store"}
 skip_suffixes = (".map",)
 for root, dirs, files in os.walk(src):
     rel = os.path.relpath(root, src)
@@ -69,6 +71,35 @@ for root, dirs, files in os.walk(src):
         if name in skip_names or name.endswith(skip_suffixes):
             continue
         shutil.copy2(os.path.join(root, name), os.path.join(out_dir, name))
+
+index = os.path.join(dest, "index.html")
+html = open(index, encoding="utf-8").read()
+guard = """<script>
+/* Aftercare embed: do not register Parlor's service worker. The parent app caches ./parlor/. */
+(function () {
+  if (!('serviceWorker' in navigator)) return;
+  var register = navigator.serviceWorker.register.bind(navigator.serviceWorker);
+  navigator.serviceWorker.register = function (url, opts) {
+    if (String(url || '').indexOf('sw.js') !== -1) return Promise.resolve(null);
+    return register(url, opts);
+  };
+  navigator.serviceWorker.getRegistrations().then(function (regs) {
+    regs.forEach(function (reg) {
+      var worker = reg.active || reg.waiting || reg.installing;
+      var script = worker && worker.scriptURL || '';
+      if (script.indexOf('/parlor/sw.js') !== -1) reg.unregister();
+    });
+  }).catch(function () {});
+})();
+</script>
+"""
+if "Aftercare embed: do not register Parlor's service worker" not in html:
+    if "<head>" in html:
+        html = html.replace("<head>", "<head>\n" + guard, 1)
+    else:
+        html = guard + html
+    open(index, "w", encoding="utf-8").write(html)
+open(os.path.join(dest, "SOURCE"), "w", encoding="utf-8").write(sha + "\n")
 PY
 
 echo "==> Compressing JPG art at quality $QUALITY"
@@ -119,7 +150,11 @@ for root, dirs, names in os.walk(dest):
             continue
         rel = os.path.relpath(os.path.join(root, name), dest).replace(os.sep, "/")
         files.append("./parlor/" + rel)
-payload = {"generatedFrom": "Hullander28/parlor", "files": files}
+source = ""
+source_path = os.path.join(dest, "SOURCE")
+if os.path.isfile(source_path):
+    source = open(source_path, encoding="utf-8").read().strip()
+payload = {"generatedFrom": "Hullander28/parlor", "commit": source, "files": files}
 with open(os.path.join(dest, "precache.json"), "w", encoding="utf-8") as f:
     json.dump(payload, f, indent=2)
     f.write("\n")
@@ -216,6 +251,11 @@ else:
     html = index.read_text(encoding="utf-8")
     if "https://hullander28.github.io/parlor" in html:
         errors.append("parlor/index.html still points at the remote GitHub Pages URL")
+    if "Aftercare embed: do not register Parlor's service worker" not in html:
+        errors.append("parlor/index.html is missing the Aftercare service-worker embed guard")
+
+if (dest / "sw.js").exists():
+    errors.append("parlor/sw.js must not ship inside Aftercare; it would overlap the parent service worker")
 
 precache = dest / "precache.json"
 if not precache.is_file():

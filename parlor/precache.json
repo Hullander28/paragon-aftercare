@@ -1,6 +1,8 @@
 {
   "generatedFrom": "Hullander28/parlor",
+  "commit": "cd91f4a4473a6e15cfca61b2cafac5e4e204dee2",
   "files": [
+    "./parlor/SOURCE",
     "./parlor/favicon.svg",
     "./parlor/index.html",
     "./parlor/manifest.webmanifest",
@@ -73,8 +75,8 @@
     "./parlor/assets/flash_wave_fuji.jpg",
     "./parlor/assets/flash_winged_key.jpg",
     "./parlor/assets/flash_wolf_moon.jpg",
-    "./parlor/assets/index-1ieBlNLm.js",
     "./parlor/assets/index-CTFdBqdI.css",
+    "./parlor/assets/index-CamL6GhN.js",
     "./parlor/assets/leg_canvas.jpg",
     "./parlor/fonts/bangers-latin-ext.woff2",
     "./parlor/fonts/bangers-latin.woff2",

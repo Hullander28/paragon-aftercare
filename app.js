@@ -1099,7 +1099,17 @@
   render();
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-    window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.getRegistrations().then(function (regs) {
+        return Promise.all(regs.map(function (reg) {
+          var worker = reg.active || reg.waiting || reg.installing;
+          var script = worker && worker.scriptURL || '';
+          return script.indexOf('/parlor/sw.js') !== -1 ? reg.unregister() : null;
+        }));
+      }).catch(function () {}).then(function () {
+        return navigator.serviceWorker.register('./sw.js');
+      }).catch(function () {});
+    });
   }
 
   // Exposed for testing only.

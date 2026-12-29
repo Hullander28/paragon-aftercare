@@ -1,6 +1,25 @@
 <!doctype html>
 <html lang="en">
   <head>
+<script>
+/* Aftercare embed: do not register Parlor's service worker. The parent app caches ./parlor/. */
+(function () {
+  if (!('serviceWorker' in navigator)) return;
+  var register = navigator.serviceWorker.register.bind(navigator.serviceWorker);
+  navigator.serviceWorker.register = function (url, opts) {
+    if (String(url || '').indexOf('sw.js') !== -1) return Promise.resolve(null);
+    return register(url, opts);
+  };
+  navigator.serviceWorker.getRegistrations().then(function (regs) {
+    regs.forEach(function (reg) {
+      var worker = reg.active || reg.waiting || reg.installing;
+      var script = worker && worker.scriptURL || '';
+      if (script.indexOf('/parlor/sw.js') !== -1) reg.unregister();
+    });
+  }).catch(function () {});
+})();
+</script>
+
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -11,6 +30,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="preload" href="./fonts/bangers-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
     <meta property="og:title" content="Paragon Parlor" />
     <meta property="og:image" content="./og.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
@@ -18,7 +40,7 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <title>Paragon Parlor — Tattoo Studio</title>
-    <script type="module" crossorigin src="./assets/index-1ieBlNLm.js"></script>
+    <script type="module" crossorigin src="./assets/index-CamL6GhN.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-CTFdBqdI.css">
   </head>
   <body>
