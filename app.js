@@ -341,6 +341,49 @@
     document.body.appendChild(a); a.click();
     setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 4000);
   }
+  function isNativeShell() {
+    try {
+      if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) return true;
+    } catch (e) {}
+    var ua = navigator.userAgent || '';
+    if (/; wv\)/.test(ua) || /Capacitor/i.test(ua)) return true;
+    var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    return !!(ios && !/Safari\//.test(ua));
+  }
+  function fileFromBlob(blob, filename, type) {
+    try { return new File([blob], filename, { type: type || blob.type || 'application/octet-stream' }); } catch (e) { return null; }
+  }
+  function canShareFiles(file) {
+    try { return !!(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { return false; }
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+    return new Promise(function (res, rej) {
+      var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.left = '-9999px'; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy') ? res() : rej(new Error('copy')); } catch (e) { rej(e); }
+      document.body.removeChild(ta);
+    });
+  }
+  function hideSheet() { var el = $('#sheet'); if (el) { el.hidden = true; el.innerHTML = ''; } }
+  function showSheet(html) {
+    var el = $('#sheet'); if (!el) return;
+    el.innerHTML = '<div class="sheet" role="dialog" aria-modal="true">' + html + '</div>';
+    el.hidden = false;
+    el.onclick = function (e) { if (e.target === el) hideSheet(); };
+    var close = $('#sheetClose'); if (close) close.onclick = hideSheet;
+  }
+  function reminderScheduleText(t) {
+    var s = studio(), today = todayStr(), start = t.date > today ? t.date : today;
+    var touch = addDays(t.date, TOUCHUP_DAY - 1);
+    var lines = [
+      (s.shop === PARAGON.shop ? APP_NAME : s.shop + ' aftercare') + ' reminders for "' + t.name + '"',
+      'Daily 9:00 AM check-in from ' + fmtDate(start) + ' through ' + fmtDate(addDays(t.date, TOUCHUP_DAY - 1)) + '.',
+      '6-week touch-up check: ' + fmtDate(touch) + ' at 10:00 AM.'
+    ];
+    if (s.phone) lines.push('Studio: ' + s.shop + ' ' + s.phone);
+    return lines.join('\n');
+  }
 
   /* ---------------- views ---------------- */
   var app = $('#app'), nav = $('#nav');
@@ -358,9 +401,10 @@
   function render() {
     applyTheme();
     var isShop = location.hash === '#shop';
+    if (isShop || tab !== 'messages') stopChatWork();
     document.body.classList.toggle('shop', isShop);
     document.body.classList.remove('parlor');
-    if (isShop) { nav.hidden = true; document.body.classList.add('no-nav'); renderShop(); window.scrollTo(0, 0); return; }
+    if (isShop) { nav.hidden = true; document.body.classList.add('no-nav'); loadQR(renderShop); window.scrollTo(0, 0); return; }
     var t = active();
     if (!t || ui.adding || ui.editing) { nav.hidden = true; document.body.classList.add('no-nav'); renderOnboarding(ui.editing ? active() : null); window.scrollTo(0, 0); return; }
     document.body.classList.remove('no-nav');
@@ -376,12 +420,27 @@
 
   /* Paragon Parlor game: the iframe is mounted only while this tab is open, so leaving the tab
      removes it and stops the game audio. The game keeps its save in localStorage on this origin. */
-  var PARLOR_URL = 'https://hullander28.github.io/parlor/';
+  var PARLOR_URL = './parlor/index.html';
+  var qrLoader = null;
+  function loadQR(cb) {
+    if (typeof qrcode === 'function') { cb(); return; }
+    if (!qrLoader) {
+      qrLoader = new Promise(function (res, rej) {
+        var s = document.createElement('script');
+        s.src = './vendor/qrcode.js';
+        s.onload = function () { res(); };
+        s.onerror = function () { qrLoader = null; rej(new Error('qr')); };
+        document.head.appendChild(s);
+      });
+    }
+    qrLoader.then(cb, function () { toast('QR generator could not be loaded.'); });
+  }
   function renderParlor() {
     document.body.classList.add('parlor');
+    var native = isNativeShell();
     app.innerHTML =
       '<section class="parlor-bar"><h1>Paragon <span>Parlor</span></h1>' +
-      '<a class="parlor-full" href="' + PARLOR_URL + '" target="_blank" rel="noopener" aria-label="Open Paragon Parlor fullscreen in a new tab">' +
+      '<a class="parlor-full" href="' + PARLOR_URL + '"' + (native ? '' : ' target="_blank" rel="noopener"') + ' aria-label="Open Paragon Parlor fullscreen">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>Fullscreen</a></section>' +
       '<iframe class="parlor-frame" id="parlorFrame" src="' + PARLOR_URL + '" title="Paragon Parlor game" allow="autoplay; fullscreen; web-share" loading="eager"></iframe>';
   }
@@ -477,7 +536,7 @@
     if (isSecond(t)) html += ssNote();
     html += '<section class="card"><h3>' + esc(phase.title) + '</h3><p class="note">' + esc(isSecond(t) ? phase.ss : phase.tr) + '</p><p class="muted" style="margin:0">' + esc(phase.desc) + '</p></section>' +
       '<section class="card"><h3>Care reminders</h3><p class="muted small">Add a daily 9:00 AM aftercare reminder through day 42, plus your 6-week touch-up check on ' + esc(fmtDate(addDays(t.date, TOUCHUP_DAY - 1))) + '.</p>' +
-      '<button type="button" class="btn primary block" id="icsBtn">Add Reminders to Calendar</button><p class="small muted" style="margin:6px 0 0">Downloads a calendar file. Open it to add to iPhone Calendar or Google Calendar.</p></section>' +
+      '<button type="button" class="btn primary block" id="icsBtn">Add Reminders to Calendar</button><p class="small muted" style="margin:6px 0 0">Share or save a calendar file. If this phone cannot open calendar files, you can copy the reminder schedule instead.</p></section>' +
       '<p class="small muted" style="text-align:center"><button type="button" class="link-btn" id="editTat">Edit this tattoo</button>' + (state.tattoos.length ? ' · <button type="button" class="link-btn" id="delTat">Remove</button>' : '') + '</p>' +
       footer();
     app.innerHTML = html;
@@ -496,8 +555,36 @@
     });
     $('#icsBtn').onclick = function () {
       var ics = buildICS(t);
-      downloadBlob(new Blob([ics], { type: 'text/calendar;charset=utf-8' }), (s.shop.replace(/[^\w]+/g, '-') + '-aftercare-' + t.name.replace(/[^\w]+/g, '-')).toLowerCase() + '.ics');
-      toast('Calendar file ready. Open it to add reminders.');
+      var filename = (s.shop.replace(/[^\w]+/g, '-') + '-aftercare-' + t.name.replace(/[^\w]+/g, '-')).toLowerCase() + '.ics';
+      var text = reminderScheduleText(t);
+      var blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      function showReminderSheet() {
+        showSheet('<h2>Aftercare reminders</h2><p class="muted">This phone cannot always open calendar files from the app. Copy the schedule, or share it into Calendar, Notes, or Mail.</p>' +
+          '<pre id="icsText">' + esc(text) + '</pre>' +
+          '<div class="btn-col" style="margin-top:12px"><button type="button" class="btn primary" id="icsCopy">Copy reminder schedule</button>' +
+          '<button type="button" class="btn" id="icsShareText">Share reminder text</button>' +
+          '<button type="button" class="btn" id="sheetClose">Close</button></div>');
+        $('#icsCopy').onclick = function () { copyText(text).then(function () { toast('Reminder schedule copied.'); }, function () { toast('Could not copy. Select the text and copy it.'); }); };
+        $('#icsShareText').onclick = function () {
+          if (navigator.share) navigator.share({ title: 'Aftercare reminders', text: text }).catch(function () {});
+          else copyText(text).then(function () { toast('Reminder schedule copied.'); });
+        };
+      }
+      var file = fileFromBlob(blob, filename, 'text/calendar');
+      if (canShareFiles(file)) {
+        navigator.share({ files: [file], title: 'Aftercare reminders', text: text }).catch(function (e) {
+          if (e && e.name === 'AbortError') return;
+          showReminderSheet();
+        });
+        return;
+      }
+      if (!isNativeShell()) {
+        downloadBlob(blob, filename);
+        toast('Calendar file ready. Open it to add reminders.');
+        return;
+      }
+      showReminderSheet();
+      if (navigator.share) navigator.share({ title: 'Aftercare reminders', text: text }).catch(function () {});
     };
     $('#editTat').onclick = function () { ui.editing = true; render(); };
     var del = $('#delTat'); if (del) del.onclick = function () {
@@ -654,7 +741,7 @@
       '<div class="btn-row"><button type="button" class="btn" id="dlQR">Download QR PNG</button><button type="button" class="btn primary" id="printCard">Print Counter Card</button></div>' +
       '<div class="btn-row" style="margin-top:10px"><button type="button" class="btn small-btn" id="previewWL">Open client preview</button><button type="button" class="btn small-btn" id="resetWL">Reset to Paragon</button></div>' +
       '<p class="small muted" style="margin:10px 0 0">QR code links to:</p><div class="url-box" id="wlUrl">' + esc(url) + '</div>' +
-      '<div class="qr-wrap"><canvas id="qrCanvas" aria-label="QR code"></canvas></div>' +
+      '<div class="qr-wrap"><canvas id="qrCanvas" aria-label="QR code" hidden></canvas><img class="qr-save" id="qrImg" alt="Studio QR code"></div>' +
       '<p class="small muted">Scans open the aftercare app with this studio\'s name, colors and contact info. Everything runs in the browser — no account needed.</p></section>' +
       '<div class="print-only-wrap"><div class="counter" id="counterCard">' +
       '<div class="c-mono" id="cMono">' + esc(s.mono) + '</div><h2 id="cShop">' + esc(s.shop) + '</h2><p class="c-tag" id="cTag">' + esc(s.tag) + '</p>' +
@@ -685,18 +772,58 @@
       $('#contrastHint').textContent = 'Button text: ' + (onAccent(d.accent) === '#ffffff' ? 'white' : 'dark') + ' (contrast ' + contrast(d.accent, onAccent(d.accent)).toFixed(1) + ':1)';
       var u = shareUrl(d); $('#wlUrl').textContent = u;
       drawQR($('#qrCanvas'), u, 640); drawQR($('#qrCanvasCard'), u, 720);
+      var qrImg = $('#qrImg'); if (qrImg && $('#qrCanvas')) qrImg.src = $('#qrCanvas').toDataURL('image/png');
     }
     ['sShop', 'sMono', 'sTag', 'sAccent', 'sPhone', 'sBook', 'sAddr', 'sHours'].forEach(function (id) { $('#' + id).addEventListener('input', function () { refresh(false); }); });
     $('#sAccentPick').addEventListener('input', function () { $('#sAccent').value = $('#sAccentPick').value; refresh(true); });
     refresh(false);
     $('#backApp').onclick = function () { shopDraft = null; };
-    $('#dlQR').onclick = function () {
+    function qrBlob(cb) {
       var c = $('#qrCanvasCard');
+      if (c.toBlob) c.toBlob(function (b) { cb(b || dataURLtoBlob(c.toDataURL('image/png'))); }, 'image/png');
+      else cb(dataURLtoBlob(c.toDataURL('image/png')));
+    }
+    function showQRSheet(dataUrl, link) {
+      showSheet('<h2>Studio QR code</h2><p class="muted">Save or share this code. On a phone, press and hold the image, or take a screenshot.</p>' +
+        '<img class="qr-save" alt="Studio QR code" src="' + dataUrl + '">' +
+        '<p class="small muted" style="word-break:break-all">' + esc(link) + '</p>' +
+        '<div class="btn-col"><button type="button" class="btn primary" id="qrShare">Share QR code</button>' +
+        '<button type="button" class="btn" id="qrCopy">Copy studio link</button>' +
+        '<button type="button" class="btn" id="sheetClose">Close</button></div>');
+      $('#qrCopy').onclick = function () { copyText(link).then(function () { toast('Studio link copied.'); }, function () { toast('Could not copy the link.'); }); };
+      $('#qrShare').onclick = function () {
+        qrBlob(function (b) {
+          var name = (readForm().shop || 'studio').replace(/[^\w]+/g, '-').toLowerCase() + '-aftercare-qr.png';
+          var file = fileFromBlob(b, name, 'image/png');
+          if (canShareFiles(file)) navigator.share({ files: [file], title: 'Studio QR code', text: link }).catch(function () {});
+          else if (navigator.share) navigator.share({ title: 'Studio QR code', text: link }).catch(function () {});
+          else copyText(link).then(function () { toast('Studio link copied.'); });
+        });
+      };
+    }
+    $('#dlQR').onclick = function () {
       var name = (readForm().shop || 'studio').replace(/[^\w]+/g, '-').toLowerCase() + '-aftercare-qr.png';
-      if (c.toBlob) c.toBlob(function (b) { downloadBlob(b, name); toast('QR PNG downloaded.'); }, 'image/png');
-      else downloadBlob(dataURLtoBlob(c.toDataURL('image/png')), name);
+      var link = $('#wlUrl').textContent;
+      var dataUrl = $('#qrCanvasCard').toDataURL('image/png');
+      qrBlob(function (b) {
+        var file = fileFromBlob(b, name, 'image/png');
+        if (canShareFiles(file)) {
+          navigator.share({ files: [file], title: 'Studio QR code', text: link }).catch(function (e) {
+            if (e && e.name === 'AbortError') return;
+            showQRSheet(dataUrl, link);
+          });
+          return;
+        }
+        if (!isNativeShell()) { downloadBlob(b, name); toast('QR PNG downloaded.'); return; }
+        showQRSheet(dataUrl, link);
+      });
     };
-    $('#printCard').onclick = function () { window.print(); };
+    $('#printCard').onclick = function () {
+      if (!isNativeShell()) { window.print(); return; }
+      var link = $('#wlUrl').textContent;
+      showQRSheet($('#qrCanvasCard').toDataURL('image/png'), link);
+      toast('Printing is limited in the app. Screenshot or share the counter QR.');
+    };
     $('#previewWL').onclick = function () { var u = shareUrl(readForm()); shopDraft = null; location.href = u; };
     $('#resetWL').onclick = function () { shopDraft = null; state.studio = null; save(); history.replaceState(null, '', location.pathname + '#shop'); render(); toast('Reset to Paragon Tattoos.'); };
   }
@@ -707,18 +834,37 @@
      localStorage on this device only. No SMS, no email, no account needed. */
   var CHAT_API = 'https://paragon-demo-live.fly.dev/api/aftercare';
   var CHAT_KEY = 'pt-aftercare-chat-v1';
+  var CHAT_CACHE_KEY = 'pt-aftercare-chat-cache-v1';
   var CHAT_FALLBACK_ARTISTS = [
     { id: null, name: 'Steven Hullander' }, { id: null, name: 'Adam Smith' }, { id: null, name: 'Megan Janisch' },
     { id: null, name: 'Abigail Ellison' }, { id: null, name: 'Logan Polick (Sharkbait)' }, { id: null, name: 'Alex Payne' },
     { id: null, name: 'Lily Morley' }
   ];
   var DESK_OPTION = 'No artist chosen (Camille · Front Desk)';
-  var chat = { artists: null, thread: null, messages: [], timer: null, pending: null, starting: false, sending: false, error: '', loaded: false, missing: false };
+  var chat = { artists: null, thread: null, messages: [], timer: null, pending: null, starting: false, sending: false, loading: false, abort: null, error: '', loaded: false, missing: false };
+  var chatUrls = [];
+  function isOffline() { return navigator.onLine === false; }
+  function revokeChatUrls() { chatUrls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} }); chatUrls = []; }
+  function chatCacheLoad() { try { var s = JSON.parse(localStorage.getItem(CHAT_CACHE_KEY) || 'null'); return s && typeof s === 'object' ? s : null; } catch (e) { return null; } }
+  function chatCacheSave() {
+    try { localStorage.setItem(CHAT_CACHE_KEY, JSON.stringify({ thread: chat.thread, messages: chat.messages })); } catch (e) {}
+  }
+  function chatCacheClear() { try { localStorage.removeItem(CHAT_CACHE_KEY); } catch (e) {} }
+  function restoreChatCache() {
+    var cached = chatCacheLoad();
+    if (!cached) return false;
+    chat.thread = cached.thread || chat.thread;
+    chat.messages = cached.messages || [];
+    chat.loaded = true;
+    return true;
+  }
 
   function chatSaved() { try { var s = JSON.parse(localStorage.getItem(CHAT_KEY) || 'null'); return s && s.thread_id && s.token ? s : null; } catch (e) { return null; } }
-  function chatSave(s) { try { if (s) localStorage.setItem(CHAT_KEY, JSON.stringify(s)); else localStorage.removeItem(CHAT_KEY); } catch (e) {} }
+  function chatSave(s) { try { if (s) localStorage.setItem(CHAT_KEY, JSON.stringify(s)); else { localStorage.removeItem(CHAT_KEY); chatCacheClear(); } } catch (e) {} }
   function chatReq(method, path, body, token) {
+    if (isOffline()) { var off = new Error('You are offline. Studio Messages needs a connection. Aftercare, Journal, and Parlor still work on this phone.'); off.offline = true; return Promise.reject(off); }
     var opt = { method: method, headers: {}, mode: 'cors', credentials: 'omit', cache: 'no-store' };
+    if (method === 'GET' && chat.abort) opt.signal = chat.abort.signal;
     if (token) opt.headers['X-Aftercare-Token'] = token;
     if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
     return fetch(CHAT_API + path, opt).then(function (r) {
@@ -745,14 +891,23 @@
   function chatPhotoInto(img, path, token) {
     fetch(CHAT_API.replace(/\/api\/aftercare$/, '') + path, { headers: { 'X-Aftercare-Token': token }, mode: 'cors', credentials: 'omit', cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('photo'); return r.blob(); })
-      .then(function (b) { var u = URL.createObjectURL(b); img.src = u; img.onclick = function () { window.open(u, '_blank', 'noopener'); }; })
+      .then(function (b) { var u = URL.createObjectURL(b); chatUrls.push(u); img.src = u; img.onclick = function () { window.open(u, '_blank', 'noopener'); }; })
       .catch(function () { img.alt = 'Photo unavailable'; img.classList.add('broken'); });
   }
 
+  function offlineBanner() {
+    return '<aside class="offline-banner" role="status"><b>You are offline</b>Studio Messages needs a connection. Your checklist, journal, and Parlor still work on this phone.</aside>';
+  }
   function renderMessages(t) {
     stopChatPoll();
     var saved = chatSaved();
     if (saved && !chat.starting) { renderChatThread(t, saved); return; }
+    if (isOffline()) {
+      app.innerHTML = header('Messages') + offlineBanner() +
+        '<section class="card hero"><p class="kicker">Free messaging</p><h2>Message your artist</h2>' +
+        '<p class="muted">Reconnect to start a conversation with your artist or Camille at the Front Desk. You can still call or text the studio from the Care tab.</p></section>' + footer();
+      return;
+    }
     chatArtists().then(function (artists) {
       if (tab !== 'messages') return;
       var pick = '';
@@ -806,7 +961,8 @@
       var box = $(boxSel); box.hidden = false; box.textContent = 'Preparing photo…';
       compress(f, 1400).then(function (r) {
         chat.pending = r;
-        box.innerHTML = '<img alt="Photo to send" src="' + urlFor(r.blob) + '"><span class="small muted">' + Math.round(r.blob.size / 1024) + ' KB</span> <button type="button" class="link-btn" id="chPhotoClear">Remove</button>';
+        var preview = URL.createObjectURL(r.blob); chatUrls.push(preview);
+        box.innerHTML = '<img alt="Photo to send" src="' + preview + '"><span class="small muted">' + Math.round(r.blob.size / 1024) + ' KB</span> <button type="button" class="link-btn" id="chPhotoClear">Remove</button>';
         $('#chPhotoClear').onclick = function () { chat.pending = null; box.hidden = true; box.innerHTML = ''; };
       }).catch(function () { chat.pending = null; box.textContent = 'Sorry, that photo couldn\'t be read. Try a JPEG or PNG.'; });
       input.value = '';
@@ -827,7 +983,8 @@
   }
 
   function renderChatThread(t, saved) {
-    app.innerHTML = header('Messages') +
+    if (!chat.loaded) restoreChatCache();
+    app.innerHTML = header('Messages') + (isOffline() ? offlineBanner() : '') +
       '<section class="card chat-head"><div><p class="kicker" style="margin:0">Your conversation</p><h2 id="chWith" style="margin:2px 0 0">' + (chat.thread ? 'Messaging ' + esc(deskLabel(chat.thread.assigned_label)) : 'Loading…') + '</h2>' +
       '<p class="small muted" id="chSub" style="margin:4px 0 0"></p></div><button type="button" class="btn small-btn" id="chRefresh">Refresh</button></section>' +
       '<section class="card chat-log" id="chLog" aria-live="polite"><p class="empty">Loading…</p></section>' +
@@ -842,10 +999,31 @@
     $('#chReply').onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 820) { e.preventDefault(); chatSend(saved); } };
     $('#chNew').onclick = function () { if (confirm('Start a new conversation? Your current conversation stays with the studio, but this phone will open a fresh one.')) { chatSave(null); chat.thread = null; chat.messages = []; chat.loaded = false; chat.pending = null; render(); } };
     if (chat.loaded) paintChat(saved);
-    chatLoad(saved, false);
-    chat.timer = setInterval(function () { if (tab === 'messages' && !document.hidden && chatSaved()) chatLoad(saved, false); else if (tab !== 'messages') stopChatPoll(); }, 10000);
+    if (isOffline()) {
+      var st = $('#chStat'); if (st) st.textContent = 'Reconnect to refresh or send new messages.';
+      var send = $('#chSend'); if (send) send.disabled = true;
+    } else {
+      chatLoad(saved, false);
+      startChatPoll(saved);
+    }
   }
-  function stopChatPoll() { if (chat.timer) { clearInterval(chat.timer); chat.timer = null; } }
+  function chatCanPoll() { return tab === 'messages' && !document.hidden && !isOffline() && !!chatSaved(); }
+  function startChatPoll(saved) {
+    stopChatPoll();
+    if (!chatCanPoll()) return;
+    chat.timer = setInterval(function () {
+      if (!chatCanPoll()) { stopChatPoll(); return; }
+      chatLoad(saved, false);
+    }, 10000);
+  }
+  function stopChatPoll() {
+    if (chat.timer) { clearInterval(chat.timer); chat.timer = null; }
+  }
+  function stopChatWork() {
+    stopChatPoll();
+    if (chat.abort) { try { chat.abort.abort(); } catch (e) {} chat.abort = null; }
+    chat.loading = false;
+  }
 
   function paintChat(saved) {
     var log = $('#chLog'); if (!log) return;
@@ -855,23 +1033,31 @@
       $('#chSub').textContent = (chat.thread.tattoo_name ? chat.thread.tattoo_name + ' · ' : '') + (chat.thread.status === 'closed' ? 'Closed by the studio' : 'Replies show up here');
     }
     var html = chatBubbles(saved);
-    if (log.innerHTML !== html && !log.querySelector('.chat-err-only')) { log.innerHTML = html; fillChatPhotos(saved); if (nearBottom) log.scrollTop = log.scrollHeight; }
+    if (log.innerHTML !== html && !log.querySelector('.chat-err-only')) { revokeChatUrls(); log.innerHTML = html; fillChatPhotos(saved); if (nearBottom) log.scrollTop = log.scrollHeight; }
     else fillChatPhotos(saved);
   }
 
   function chatLoad(saved, manual) {
+    if (chat.loading && !manual) return Promise.resolve();
+    chat.loading = true;
+    if (!chat.abort) chat.abort = typeof AbortController === 'function' ? new AbortController() : null;
     return chatReq('GET', '/threads/' + encodeURIComponent(saved.thread_id) + '/messages', undefined, saved.token).then(function (j) {
-      chat.thread = j; chat.messages = j.messages || []; chat.loaded = true;
+      chat.loading = false;
+      chat.thread = j; chat.messages = j.messages || []; chat.loaded = true; chatCacheSave();
       if (tab === 'messages') paintChat(saved);
       if (manual) toast('Up to date.');
     }).catch(function (e) {
+      chat.loading = false;
+      if (e && e.name === 'AbortError') return;
       if (e.status === 403 || e.status === 404) {
         var log = $('#chLog'); if (log) log.innerHTML = '<p class="empty chat-err-only">This conversation is no longer available on this device. <button type="button" class="link-btn" id="chRestart">Start a new conversation</button></p>';
         if ($('#chRestart')) $('#chRestart').onclick = function () { chatSave(null); chat.loaded = false; render(); };
-        stopChatPoll();
+        stopChatWork();
         return;
       }
+      if (restoreChatCache() && tab === 'messages') paintChat(saved);
       if (manual || !chat.loaded) { var st = $('#chStat'); if (st) st.textContent = e.message; }
+      else if (e.offline) { var st2 = $('#chStat'); if (st2) st2.textContent = e.message; }
     });
   }
 
@@ -879,6 +1065,7 @@
     if (chat.sending) return;
     var body = $('#chReply').value.trim();
     if (!body && !chat.pending) { toast('Type a message or add a photo.'); return; }
+    if (isOffline()) { toast('Reconnect to send a message.'); return; }
     chat.sending = true; $('#chSend').disabled = true; $('#chStat').textContent = 'Sending…';
     (chat.pending ? blobToDataURL(chat.pending.blob) : Promise.resolve(null)).then(function (durl) {
       var payload = { body: body }; if (durl) payload.photo_data = durl;
@@ -891,9 +1078,22 @@
   }
 
   /* ---------------- boot ---------------- */
-  nav.addEventListener('click', function (e) { var b = e.target.closest('button[data-tab]'); if (!b) return; if (tab === 'messages' && b.dataset.tab !== 'messages') stopChatPoll(); tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
+  nav.addEventListener('click', function (e) { var b = e.target.closest('button[data-tab]'); if (!b) return; if (tab === 'messages' && b.dataset.tab !== 'messages') { stopChatWork(); revokeChatUrls(); } tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
   window.addEventListener('hashchange', function () { render(); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && location.hash !== '#shop' && active() && !ui.adding && !ui.editing && tab === 'today') render(); });
+  var lastToday = todayStr();
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { stopChatWork(); return; }
+    if (tab === 'messages' && chatSaved() && !chat.starting) {
+      var saved = chatSaved();
+      if (!isOffline()) { chatLoad(saved, false); startChatPoll(saved); }
+      return;
+    }
+    if (location.hash !== '#shop' && active() && !ui.adding && !ui.editing && tab === 'today' && todayStr() !== lastToday) {
+      lastToday = todayStr(); render();
+    }
+  });
+  window.addEventListener('offline', function () { stopChatWork(); if (tab === 'messages') render(); });
+  window.addEventListener('online', function () { if (tab === 'messages') render(); });
 
   if (state.tattoos.length && !state.activeId) state.activeId = state.tattoos[0].id;
   render();
