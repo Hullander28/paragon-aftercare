@@ -6,8 +6,6 @@
     "./parlor/favicon.svg",
     "./parlor/index.html",
     "./parlor/manifest.webmanifest",
-    "./parlor/mobile-monetization-config.js",
-    "./parlor/mobile-monetization.js",
     "./parlor/og.jpg",
     "./parlor/assets/arm_canvas.jpg",
     "./parlor/assets/back_canvas.jpg",

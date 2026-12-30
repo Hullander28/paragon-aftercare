@@ -42,5 +42,16 @@ if [[ -e "$DEST/README.md" || -e "$DEST/scripts" || -e "$DEST/.git" ]]; then
   exit 1
 fi
 
+# Guard: Aftercare is free with no ads or purchases. Parlor's monetization scripts
+# must not ship in the native bundle, including after a fresh parlor/ rebuild.
+if [[ -e "$DEST/parlor/mobile-monetization.js" || -e "$DEST/parlor/mobile-monetization-config.js" ]]; then
+  echo "pack-www.sh refused to ship Parlor monetization scripts" >&2
+  exit 1
+fi
+if [[ -f "$DEST/parlor/index.html" ]] && grep -q "mobile-monetization" "$DEST/parlor/index.html"; then
+  echo "pack-www.sh refused to ship parlor/index.html that still loads monetization scripts" >&2
+  exit 1
+fi
+
 echo "Packed web assets into $DEST"
 echo "Excluded: README.md, scripts/, .git/, .gitignore, .cache/, and other developer files."

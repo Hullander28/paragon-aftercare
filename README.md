@@ -24,11 +24,11 @@ Refresh the local game files with:
 ./scripts/bundle-offline.sh
 ```
 
-The script clones/builds [Hullander28/parlor](https://github.com/Hullander28/parlor), copies the playable build into `parlor/`, recompresses JPG art at quality 78, and checks for missing assets or unexpected external URLs. It leaves out Parlor's own `sw.js` and disables that game's service-worker registration so Aftercare's worker remains the only offline cache for `./parlor/`. Commit the updated `parlor/` folder after running it.
+The script clones/builds [Hullander28/parlor](https://github.com/Hullander28/parlor), copies the playable build into `parlor/`, recompresses JPG art at quality 78, and checks for missing assets or unexpected external URLs. It leaves out Parlor's own `sw.js` and disables that game's service-worker registration so Aftercare's worker remains the only offline cache for `./parlor/`. It also leaves out Parlor's `mobile-monetization.js` and `mobile-monetization-config.js` and strips those script tags from the bundled `parlor/index.html`, because Aftercare is free with no ads or in-app purchases. The standalone Parlor game is unchanged. Commit the updated `parlor/` folder after running it.
 
 ## Native app packaging
 
-`scripts/pack-www.sh` copies the shippable web assets into `www/` for Capacitor iOS and Android builds. It excludes developer files such as `README.md`, `scripts/`, and git metadata so those files do not ship inside the mobile app bundle.
+`scripts/pack-www.sh` copies the shippable web assets into `www/` for Capacitor iOS and Android builds. It excludes developer files such as `README.md`, `scripts/`, and git metadata so those files do not ship inside the mobile app bundle. It also refuses to pack Parlor monetization scripts or a `parlor/index.html` that still loads them.
 
 ```bash
 ./scripts/pack-www.sh

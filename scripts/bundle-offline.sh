@@ -56,12 +56,19 @@ echo "==> Copying build $PARLOR_SHA into $DEST"
 rm -rf "$DEST"
 mkdir -p "$DEST"
 # Ship the playable game only. Skip Parlor's own privacy page (external policy links),
-# source maps, and Parlor's service worker. Aftercare owns offline caching for the
-# embedded game so two workers cannot fight over scope or delete each other's caches.
+# source maps, Parlor's service worker, and Parlor's ads/IAP scripts. Aftercare is a
+# free app with no ads or purchases, and it owns offline caching for the embedded
+# game so two workers cannot fight over scope or delete each other's caches.
 python3 - "$CACHE/dist" "$DEST" "$PARLOR_SHA" <<'PY'
-import os, shutil, sys
+import os, re, shutil, sys
 src, dest, sha = sys.argv[1], sys.argv[2], sys.argv[3]
-skip_names = {"privacy.html", "sw.js", ".DS_Store"}
+skip_names = {
+    "privacy.html",
+    "sw.js",
+    ".DS_Store",
+    "mobile-monetization.js",
+    "mobile-monetization-config.js",
+}
 skip_suffixes = (".map",)
 for root, dirs, files in os.walk(src):
     rel = os.path.relpath(root, src)
@@ -74,6 +81,12 @@ for root, dirs, files in os.walk(src):
 
 index = os.path.join(dest, "index.html")
 html = open(index, encoding="utf-8").read()
+html = re.sub(
+    r'\s*<script[^>]+src=["\'][^"\']*mobile-monetization(?:-config)?\.js["\'][^>]*>\s*</script>',
+    "",
+    html,
+    flags=re.I,
+)
 guard = """<script>
 /* Aftercare embed: do not register Parlor's service worker. The parent app caches ./parlor/. */
 (function () {
@@ -98,7 +111,7 @@ if "Aftercare embed: do not register Parlor's service worker" not in html:
         html = html.replace("<head>", "<head>\n" + guard, 1)
     else:
         html = guard + html
-    open(index, "w", encoding="utf-8").write(html)
+open(index, "w", encoding="utf-8").write(html)
 open(os.path.join(dest, "SOURCE"), "w", encoding="utf-8").write(sha + "\n")
 PY
 
@@ -253,9 +266,26 @@ else:
         errors.append("parlor/index.html still points at the remote GitHub Pages URL")
     if "Aftercare embed: do not register Parlor's service worker" not in html:
         errors.append("parlor/index.html is missing the Aftercare service-worker embed guard")
+    if "mobile-monetization" in html:
+        errors.append("parlor/index.html still loads Parlor monetization scripts")
 
 if (dest / "sw.js").exists():
     errors.append("parlor/sw.js must not ship inside Aftercare; it would overlap the parent service worker")
+for monetization_name in ("mobile-monetization.js", "mobile-monetization-config.js"):
+    if (dest / monetization_name).exists():
+        errors.append(f"parlor/{monetization_name} must not ship inside Aftercare")
+for path in dest.rglob("*"):
+    if not path.is_file() or path.suffix.lower() not in {".html", ".js", ".css"}:
+        continue
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        continue
+    if "Remove Ads" in text or "Restore Purchases" in text or "CrucibleMonetization" in text:
+        # The compiled game may mention CrucibleMonetization while probing for an optional native bridge.
+        if path.name.startswith("index-") and path.suffix == ".js" and "Remove Ads" not in text and "Restore Purchases" not in text:
+            continue
+        errors.append(f"{path.relative_to(dest)} still contains ads or purchase UI")
 
 precache = dest / "precache.json"
 if not precache.is_file():
