@@ -45,7 +45,7 @@
   function contrast(a, b) { var l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); }
   function mix(a, b, t) { var x = rgb(a), y = rgb(b); return toHex(x.map(function (v, i) { return v + (y[i] - v) * t; })); }
   function onAccent(h) { return contrast(h, '#ffffff') >= contrast(h, '#0e0e0f') ? '#ffffff' : '#0e0e0f'; }
-  function lightenForDark(h) { var c = h, i = 0; while (contrast(c, '#1c1c20') < 4.5 && i < 20) { c = mix(c, '#ffffff', 0.12); i++; } return c; }
+  function lightenForDark(h) { var c = h, i = 0; while (contrast(c, '#17171e') < 4.5 && i < 20) { c = mix(c, '#ffffff', 0.12); i++; } return c; }
 
   var toastTimer;
   function toast(msg) { var t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 2600); }
@@ -464,16 +464,17 @@
     var isParagon = s.shop === PARAGON.shop;
     var artistOpts = '<option value="">Choose your artist (optional)</option>' + (isParagon ? ARTISTS.map(function (a) { return '<option' + (artistSel === a ? ' selected' : '') + '>' + a + '</option>'; }).join('') : '') + '<option value="__other"' + (artistSel === '__other' ? ' selected' : '') + '>Other / type a name</option>';
     app.innerHTML = header() +
-      '<section class="card hero">' +
-      (first ? '<p class="kicker">' + esc(studio().shop === PARAGON.shop ? APP_NAME : studio().shop + ' · Aftercare') + '</p><h2>Welcome' + (v.client ? ', ' + esc(v.client) : '') + '! Let\'s heal that tattoo right.</h2><p class="muted">Set up your healing plan in about 20 seconds. Your daily checklist, timeline, photo journal and 6-week touch-up reminder are built from these answers.</p>'
-        : '<p class="kicker">' + (edit ? 'Edit tattoo' : 'New tattoo') + '</p><h2>' + (edit ? 'Update this tattoo' : 'Add another tattoo') + '</h2>') +
-      '</section>' +
-      '<form class="card" id="obForm" novalidate>' +
+      (first
+        ? '<section class="welcome"><p class="kicker">' + esc(studio().shop === PARAGON.shop ? APP_NAME : studio().shop + ' · Aftercare') + '</p><h2>Welcome' + (v.client ? ', ' + esc(v.client) : '') + '. Let’s heal that tattoo right.</h2><p class="lede">Set up your healing plan in about 20 seconds. Your daily checklist, timeline, photo journal and 6-week touch-up reminder are built from these answers.</p><ul class="welcome-points"><li><span class="welcome-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11.5 11 13.5 15.5 9"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg></span><div><b>Daily checklist</b><span>Phase-aware care for every healing day</span></div></li><li><span class="welcome-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg></span><div><b>Photo journal</b><span>Private check-ins that stay on this phone</span></div></li><li><span class="welcome-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg></span><div><b>6-week reminder</b><span>Touch-up window, calendar file, studio contact</span></div></li></ul></section>'
+        : '<section class="card hero"><p class="kicker">' + (edit ? 'Edit tattoo' : 'New tattoo') + '</p><h2>' + (edit ? 'Update this tattoo' : 'Add another tattoo') + '</h2></section>') +
+      '<form class="card setup-card" id="obForm" novalidate>' +
+      '<h2>' + (first ? 'Your healing plan' : (edit ? 'Tattoo details' : 'New tattoo details')) + '</h2>' +
+      '<p class="muted small setup-lead">A few details so Today, Timeline and Care stay accurate.</p>' +
       '<div class="field"><label for="fName">Tattoo name</label><input type="text" id="fName" maxlength="60" placeholder="e.g. Rose on forearm" value="' + esc(v.name) + '" autocomplete="off"><p class="hint">Any name you\'ll recognize.</p></div>' +
       '<div class="field"><label for="fPlace">Body placement</label><select id="fPlace"><option value="">Choose placement (optional)</option>' + PLACEMENTS.map(function (p) { return '<option' + (v.placement === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' +
       '<div class="field"><span class="lbl">Wrap type</span><div class="choice" role="radiogroup" aria-label="Wrap type">' +
-      '<label class="' + (v.wrap === 'secondskin' ? 'on' : '') + '"><input type="radio" name="wrap" value="secondskin"' + (v.wrap === 'secondskin' ? ' checked' : '') + '><div>SecondSkin / Saniderm<span>Clear adhesive film</span></div></label>' +
-      '<label class="' + (v.wrap === 'traditional' ? 'on' : '') + '"><input type="radio" name="wrap" value="traditional"' + (v.wrap === 'traditional' ? ' checked' : '') + '><div>Traditional wrap<span>Bandage / plastic wrap</span></div></label>' +
+      '<label class="' + (v.wrap === 'secondskin' ? 'on' : '') + '"><input type="radio" name="wrap" value="secondskin"' + (v.wrap === 'secondskin' ? ' checked' : '') + '><span class="choice-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span><div>SecondSkin / Saniderm<span>Clear adhesive film</span></div></label>' +
+      '<label class="' + (v.wrap === 'traditional' ? 'on' : '') + '"><input type="radio" name="wrap" value="traditional"' + (v.wrap === 'traditional' ? ' checked' : '') + '><span class="choice-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4h10v4H7zM6 8h12v12H6z"/><path d="M9 12h6"/></svg></span><div>Traditional wrap<span>Bandage / plastic wrap</span></div></label>' +
       '</div></div>' +
       '<div class="field"><label for="fDate">Tattoo date</label><input type="date" id="fDate" value="' + esc(v.date || todayStr()) + '"></div>' +
       '<div class="field"><label for="fArtist">Artist</label><select id="fArtist">' + artistOpts + '</select>' +
@@ -520,11 +521,13 @@
     var pct = tasks.length ? Math.round(nDone / tasks.length * 100) : 0;
     var html = header() + switcher() +
       '<section class="card hero"><p class="kicker">' + esc(t.name) + (t.placement ? ' · ' + esc(t.placement) : '') + '</p>' +
+      '<div class="today-head"><div>' +
       (future ? '<h2>Appointment on ' + esc(fmtDate(t.date)) + '</h2><p class="muted">Your daily checklist starts on tattoo day.</p>'
         : '<h2>Healing Day ' + day + (day > TOUCHUP_DAY ? ' · Healed' : '') + '</h2><p class="muted">' + esc(phase.label + ' · ' + phase.title) + '</p>') +
+      '</div><div class="ring" id="stRing" style="--p:' + pct + '" aria-hidden="true"><span id="stPct">' + pct + '%</span></div></div>' +
       '<div class="stats"><div class="stat"><b id="stDay">' + (future ? '–' : day) + '</b><span>Healing day</span></div>' +
       '<div class="stat"><b id="stStreak">' + streak(t) + '</b><span>Day streak</span></div>' +
-      '<div class="stat"><b id="stPct">' + pct + '%</b><span>Today done</span></div></div>' +
+      '<div class="stat"><b id="stCount">' + nDone + '/' + (tasks.length || 0) + '</b><span>Tasks today</span></div></div>' +
       '<div class="bar" aria-hidden="true"><i id="stBar" style="width:' + pct + '%"></i></div>' +
       '<p class="small muted" id="stMsg" style="margin:4px 0 0">' + (pct === 100 ? 'All done for today. Nice work!' : nDone + ' of ' + tasks.length + ' tasks done today') + '</p></section>';
     if (tasks.length) {
@@ -550,6 +553,8 @@
         cb.closest('.task').classList.toggle('done', cb.checked);
         var nd = tasks.filter(function (k) { return arr.indexOf(k.id) >= 0; }).length, p = Math.round(nd / tasks.length * 100);
         $('#stPct').textContent = p + '%'; $('#stBar').style.width = p + '%'; $('#stStreak').textContent = streak(t);
+        var count = $('#stCount'); if (count) count.textContent = nd + '/' + tasks.length;
+        var ring = $('#stRing'); if (ring) ring.style.setProperty('--p', p);
         $('#stMsg').textContent = p === 100 ? 'All done for today. Nice work!' : nd + ' of ' + tasks.length + ' tasks done today';
       };
     });
@@ -601,8 +606,10 @@
     var day = healDay(t);
     app.innerHTML = header() + switcher() +
       '<section class="card hero"><p class="kicker">Healing timeline</p><h2>' + esc(t.name) + '</h2><p class="muted">Tattooed ' + esc(fmtDate(t.date)) + ' · ' + (day < 1 ? 'Coming up' : 'Day ' + day) + ' · ' + (isSecond(t) ? 'SecondSkin / Saniderm' : 'Traditional wrap') + '</p></section>' +
-      productNote(studio()) +
-      (isSecond(t) ? ssNote() : '') +
+      '<div class="phase-rail" aria-hidden="true">' + PHASES.map(function (p) {
+        var cls = day > p.to ? 'past' : (day >= p.from ? 'current' : '');
+        return '<span class="' + cls + '">' + esc(p.label) + '</span>';
+      }).join('') + '</div>' +
       '<section class="card"><ol class="phases">' + PHASES.map(function (p) {
         var cls = day > p.to ? 'past' : (day >= p.from ? 'current' : '');
         return '<li class="phase ' + cls + '"><div class="ph">' + (cls === 'current' ? '<span class="badge">You are here</span>' : '') +
@@ -611,6 +618,8 @@
           '<div class="dd"><div class="do"><h4>Do</h4><ul>' + (isSecond(t) && p.ssDos ? p.ssDos : p.dos).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' +
           '<div class="dont"><h4>Don\'t</h4><ul>' + p.donts.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></div></div></li>';
       }).join('') + '</ol></section>' +
+      productNote(studio()) +
+      (isSecond(t) ? ssNote() : '') +
       '<section class="card"><h2>Is This Normal?</h2><p class="muted small">Tap a line to read more. When in doubt, call the studio.</p>' +
       NORMAL.map(function (n) { return '<details><summary><span><span class="tag ' + n[0] + '">' + n[1] + '</span>' + esc(n[2].split(/[.:—]/)[0].slice(0, 60)) + (n[2].length > 60 ? '…' : '') + '</span></summary><div class="body">' + esc(n[2]) + '</div></details>'; }).join('') +
       '</section>' +
@@ -651,7 +660,7 @@
     photosFor(t.id).then(function (list) {
       if (active() !== t || tab !== 'journal' || !$('#photoList')) return;
       var box = $('#photoList');
-      if (!list.length) { box.innerHTML = '<p class="empty">No check-ins yet. Add your first photo today.</p>'; return; }
+      if (!list.length) { box.innerHTML = '<div class="empty"><div class="empty-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg></div><b>No check-ins yet</b><p>Add your first photo today. Same light, same angle, every few days.</p></div>'; return; }
       if (list.length >= 2) {
         var a = list[0], b = list[list.length - 1];
         $('#compareCard').hidden = false;
@@ -659,7 +668,7 @@
           '<figure><img alt="Latest check-in" src="' + urlFor(b.blob) + '"><figcaption>Day ' + b.day + ' · ' + esc(fmtShort(b.date)) + '</figcaption></figure>';
       }
       box.innerHTML = '<div class="photo-grid">' + list.slice().reverse().map(function (p) {
-        return '<div class="shot" data-id="' + p.id + '"><img alt="Check-in day ' + p.day + '" src="' + urlFor(p.blob) + '"><div class="meta"><b>Day ' + p.day + '</b>' + esc(fmtDate(p.date)) + (p.note ? '<br>' + esc(p.note) : '') + '<br><button type="button" class="del" data-del="' + p.id + '">Delete</button></div></div>';
+        return '<div class="shot" data-id="' + p.id + '"><div class="shot-img"><img alt="Check-in day ' + p.day + '" src="' + urlFor(p.blob) + '"><span class="shot-day">Day ' + p.day + '</span></div><div class="meta"><b>' + esc(fmtDate(p.date)) + '</b>' + (p.note ? esc(p.note) : '') + '<br><button type="button" class="del" data-del="' + p.id + '">Delete</button></div></div>';
       }).join('') + '</div>';
       $$('button[data-del]', box).forEach(function (b) { b.onclick = function () { if (confirm('Delete this photo check-in?')) photoDel(b.dataset.del).then(function () { renderJournal(t); }); }; });
     });
@@ -970,7 +979,7 @@
   }
 
   function chatBubbles(saved) {
-    if (!chat.messages.length) return '<p class="empty">No messages yet. Say hello!</p>';
+    if (!chat.messages.length) return '<div class="empty"><b>No messages yet</b><p>Say hello and the studio will reply here.</p></div>';
     return chat.messages.map(function (m) {
       var me = m.sender_type === 'client';
       return '<div class="bubble ' + (me ? 'me' : 'them') + '"><div class="b-meta">' + esc(me ? 'You' : (m.sender_name || 'Paragon')) + ' · ' + esc(chatTime(m.created_at)) + '</div>' +

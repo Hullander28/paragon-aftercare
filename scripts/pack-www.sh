@@ -33,6 +33,7 @@ copy_file manifest.webmanifest
 copy_file privacy.html
 copy_file support.html
 copy_dir icons
+copy_dir fonts
 copy_dir vendor
 copy_dir parlor
 

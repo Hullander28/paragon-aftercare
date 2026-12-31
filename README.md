@@ -12,7 +12,7 @@ A zero-dependency, mobile-first static PWA for tattoo aftercare. Live: https://h
 - **Studio QR** (`#shop`): white-label branding, local QR generator, QR PNG share/download, printable counter card
 
 White-label QR links can carry `?shop=&mono=&tag=&accent=&phone=&book=&addr=&hours=&email=`.
-All client data stays on the client's phone (localStorage + IndexedDB). The aftercare shell, icons, fonts, and Parlor tab work offline. Studio Messages needs a network connection.
+All client data stays on the client's phone (localStorage + IndexedDB). The aftercare shell, icons, self-hosted Fraunces and Plus Jakarta Sans fonts, and Parlor tab work offline. Studio Messages needs a network connection.
 
 QR code generation uses qrcode-generator by Kazuhiko Arase (MIT), bundled in `vendor/` and loaded when the Studio QR page opens.
 
