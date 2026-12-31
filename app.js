@@ -132,11 +132,11 @@
       tr: 'Color can look slightly muted until the skin fully settles.' }
   ];
   function productNote(s) {
-    return '<aside class="card disclaimer" role="note"><p><b>Note:</b> ' + esc(s.shop) + ' advises against using Aquaphor or A&amp;D ointment. Use antibacterial, fragrance-free soap to wash and unscented lotion to moisturize.</p></aside>';
+    return '<aside class="card disclaimer" role="note"><p class="callout-label">Shop guidance</p><p><b>Note:</b> ' + esc(s.shop) + ' advises against using Aquaphor or A&amp;D ointment. Use antibacterial, fragrance-free soap to wash and unscented lotion to moisturize.</p></aside>';
   }
 
   function ssNote() {
-    return '<aside class="card disclaimer" role="note"><p class="kicker" style="margin:0 0 4px">SecondSkin / Saniderm schedule</p><p><b>We advise changing SecondSkin 1 day, 3 days, and 5 days after the tattoo (Day 1, Day 3, and Day 5).</b> Never wear a piece longer than 1 week. Do not apply lotion before applying a piece of SecondSkin. <b>Peel the old piece of SecondSkin off like a Command strip, not like a Band-Aid.</b></p></aside>';
+    return '<aside class="card disclaimer" role="note"><p class="callout-label">SecondSkin / Saniderm schedule</p><p><b>We advise changing SecondSkin 1 day, 3 days, and 5 days after the tattoo (Day 1, Day 3, and Day 5).</b> Never wear a piece longer than 1 week. Do not apply lotion before applying a piece of SecondSkin. <b>Peel the old piece of SecondSkin off like a Command strip, not like a Band-Aid.</b></p></aside>';
   }
 
   function phaseFor(day) { for (var i = 0; i < PHASES.length; i++) if (day <= PHASES[i].to) return PHASES[i]; return PHASES[3]; }
@@ -520,19 +520,19 @@
     var nDone = tasks.filter(function (k) { return done.indexOf(k.id) >= 0; }).length;
     var pct = tasks.length ? Math.round(nDone / tasks.length * 100) : 0;
     var html = header() + switcher() +
-      '<section class="card hero"><p class="kicker">' + esc(t.name) + (t.placement ? ' · ' + esc(t.placement) : '') + '</p>' +
-      '<div class="today-head"><div>' +
-      (future ? '<h2>Appointment on ' + esc(fmtDate(t.date)) + '</h2><p class="muted">Your daily checklist starts on tattoo day.</p>'
-        : '<h2>Healing Day ' + day + (day > TOUCHUP_DAY ? ' · Healed' : '') + '</h2><p class="muted">' + esc(phase.label + ' · ' + phase.title) + '</p>') +
-      '</div><div class="ring" id="stRing" style="--p:' + pct + '" aria-hidden="true"><span id="stPct">' + pct + '%</span></div></div>' +
+      '<section class="card hero today-hero"><p class="kicker">' + esc(t.name) + (t.placement ? ' · ' + esc(t.placement) : '') + '</p>' +
+      '<div class="today-stage"><div class="ring" id="stRing" style="--p:' + pct + '" aria-hidden="true"><div class="ring-core"><span class="ring-day">' + (future ? '–' : day) + '</span><span class="ring-sub" id="stPct">' + pct + '%</span></div></div>' +
+      '<div class="today-copy">' +
+      (future ? '<h2>Appointment on ' + esc(fmtDate(t.date)) + '</h2><p class="phase-line">Your daily checklist starts on tattoo day.</p>'
+        : '<h2>Healing Day ' + day + (day > TOUCHUP_DAY ? ' · Healed' : '') + '</h2><p class="phase-line">' + esc(phase.label + ' · ' + phase.title) + '</p>') +
+      '<p class="small muted" id="stMsg" style="margin:8px 0 0">' + (pct === 100 ? 'All done for today. Nice work!' : nDone + ' of ' + tasks.length + ' tasks done today') + '</p></div></div>' +
       '<div class="stats"><div class="stat"><b id="stDay">' + (future ? '–' : day) + '</b><span>Healing day</span></div>' +
       '<div class="stat"><b id="stStreak">' + streak(t) + '</b><span>Day streak</span></div>' +
       '<div class="stat"><b id="stCount">' + nDone + '/' + (tasks.length || 0) + '</b><span>Tasks today</span></div></div>' +
-      '<div class="bar" aria-hidden="true"><i id="stBar" style="width:' + pct + '%"></i></div>' +
-      '<p class="small muted" id="stMsg" style="margin:4px 0 0">' + (pct === 100 ? 'All done for today. Nice work!' : nDone + ' of ' + tasks.length + ' tasks done today') + '</p></section>';
+      '<div class="bar" aria-hidden="true"><i id="stBar" style="width:' + pct + '%"></i></div></section>';
     if (tasks.length) {
       html += '<section class="card"><h2>Today\'s checklist</h2><p class="small muted" style="margin:0">' + esc(fmtDate(today)) + ' · ' + (isSecond(t) ? 'SecondSkin / Saniderm' : 'Traditional wrap') + '</p><ul class="tasks">' +
-        tasks.map(function (k) { var on = done.indexOf(k.id) >= 0; return '<li><label class="task' + (on ? ' done' : '') + '"><input type="checkbox" data-task="' + k.id + '"' + (on ? ' checked' : '') + '><span class="box" aria-hidden="true"></span><span><span class="t">' + esc(k.title) + '</span><br><span class="d">' + esc(k.d) + '</span></span></label></li>'; }).join('') +
+        tasks.map(function (k) { var on = done.indexOf(k.id) >= 0; return '<li><label class="task' + (on ? ' done' : '') + '"><input type="checkbox" data-task="' + k.id + '"' + (on ? ' checked' : '') + '><span class="box" aria-hidden="true"></span><span class="task-copy"><span class="t">' + esc(k.title) + '</span><span class="d">' + esc(k.d) + '</span></span></label></li>'; }).join('') +
         '</ul></section>';
     }
     html += productNote(s);
@@ -604,27 +604,36 @@
   /* timeline */
   function renderTimeline(t) {
     var day = healDay(t);
+    var currentPhase = day < 1 ? null : phaseFor(day);
     app.innerHTML = header() + switcher() +
       '<section class="card hero"><p class="kicker">Healing timeline</p><h2>' + esc(t.name) + '</h2><p class="muted">Tattooed ' + esc(fmtDate(t.date)) + ' · ' + (day < 1 ? 'Coming up' : 'Day ' + day) + ' · ' + (isSecond(t) ? 'SecondSkin / Saniderm' : 'Traditional wrap') + '</p></section>' +
-      '<div class="phase-rail" aria-hidden="true">' + PHASES.map(function (p) {
-        var cls = day > p.to ? 'past' : (day >= p.from ? 'current' : '');
-        return '<span class="' + cls + '">' + esc(p.label) + '</span>';
+      productNote(studio()) +
+      (isSecond(t) ? ssNote() : '') +
+      '<div class="phase-rail" role="tablist" aria-label="Healing phases">' + PHASES.map(function (p) {
+        var cls = day > p.to ? 'past' : (day >= p.from && day >= 1 ? 'current' : '');
+        return '<button type="button" class="' + cls + '" data-phase="' + p.id + '"' + (cls === 'current' ? ' aria-current="true"' : '') + '>' + esc(p.label) + '</button>';
       }).join('') + '</div>' +
-      '<section class="card"><ol class="phases">' + PHASES.map(function (p) {
-        var cls = day > p.to ? 'past' : (day >= p.from ? 'current' : '');
-        return '<li class="phase ' + cls + '"><div class="ph">' + (cls === 'current' ? '<span class="badge">You are here</span>' : '') +
+      (currentPhase ? '<p class="now-phase"><b>Now</b> ' + esc(currentPhase.label + ' · ' + currentPhase.title) + '</p>' : '') +
+      (currentPhase ? '<section class="card current-feature"><span class="badge">You are here</span><p class="kicker">' + esc(currentPhase.label) + '</p><h2>' + esc(currentPhase.title) + '</h2><p class="muted">' + esc(currentPhase.desc) + '</p><p class="small" style="margin:0"><b>' + (isSecond(t) ? 'SecondSkin: ' : 'Wrap: ') + '</b>' + esc(isSecond(t) ? currentPhase.ss : currentPhase.tr) + '</p></section>' : '') +
+      '<section class="card"><h2>Full timeline</h2><ol class="phases">' + PHASES.map(function (p) {
+        var cls = day > p.to ? 'past' : (day >= p.from && day >= 1 ? 'current' : 'upcoming');
+        return '<li class="phase ' + cls + '" id="phase-' + p.id + '"><div class="ph">' + (cls === 'current' ? '<span class="badge">You are here</span>' : '') +
           '<p class="kicker" style="margin:0">' + esc(p.label) + '</p><h3>' + esc(p.title) + '</h3><p class="muted small" style="margin:0 0 6px">' + esc(p.desc) + '</p>' +
           '<p class="small" style="margin:0 0 8px"><b>' + (isSecond(t) ? 'SecondSkin: ' : 'Wrap: ') + '</b>' + esc(isSecond(t) ? p.ss : p.tr) + '</p>' +
           '<div class="dd"><div class="do"><h4>Do</h4><ul>' + (isSecond(t) && p.ssDos ? p.ssDos : p.dos).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' +
           '<div class="dont"><h4>Don\'t</h4><ul>' + p.donts.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></div></div></li>';
       }).join('') + '</ol></section>' +
-      productNote(studio()) +
-      (isSecond(t) ? ssNote() : '') +
       '<section class="card"><h2>Is This Normal?</h2><p class="muted small">Tap a line to read more. When in doubt, call the studio.</p>' +
       NORMAL.map(function (n) { return '<details><summary><span><span class="tag ' + n[0] + '">' + n[1] + '</span>' + esc(n[2].split(/[.:—]/)[0].slice(0, 60)) + (n[2].length > 60 ? '…' : '') + '</span></summary><div class="body">' + esc(n[2]) + '</div></details>'; }).join('') +
       '</section>' +
       '<p class="small muted">General guidance only. Always follow the instructions your artist gave you, and contact a medical professional for signs of infection.</p>' + footer();
     bindSwitcher();
+    $$('.phase-rail button').forEach(function (btn) {
+      btn.onclick = function () {
+        var el = $('#phase-' + btn.dataset.phase);
+        if (el) el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      };
+    });
   }
 
   /* journal */
@@ -691,17 +700,17 @@
       '<section class="card hero"><p class="kicker">6-week touch-up</p><div class="count">' + cd + '</div>' +
       '<div class="bar" aria-hidden="true"><i style="width:' + Math.max(0, Math.min(100, Math.round(day / TOUCHUP_DAY * 100))) + '%"></i></div>' +
       '<p class="muted small" style="margin:4px 0 0">Day 42 for "' + esc(t.name) + '": ' + esc(fmtDate(touch)) + '</p></section>' +
-      '<section class="card"><h2>Touch-up check</h2><p class="muted">Around 6 weeks, look for light spots, gaps or lines that healed unevenly. Many studios offer a touch-up — reach out if something looks off.</p><div class="btn-col">' +
-      (book ? '<a class="btn primary block" id="bookBtn" href="' + esc(book) + '" target="_blank" rel="noopener">Book Touch-Up</a>' : '') +
-      (s.phone ? '<a class="btn' + (book ? '' : ' primary') + ' block" id="smsBtn" href="' + esc(smsHref(t, s)) + '">Text the Shop</a>' : '') +
-      '<div class="btn-row">' + (s.phone ? '<a class="btn" id="callBtn" href="tel:' + telDigits(s.phone) + '">Call Studio</a>' : '') + (s.addr ? '<a class="btn" id="dirBtn" href="' + esc(mapsUrl(s)) + '" target="_blank" rel="noopener">Directions</a>' : '') + '</div>' +
-      '</div></section>' +
-      '<section class="card"><h2>' + esc(s.shop) + '</h2><ul class="info-list">' +
+      '<section class="card studio-card"><h2>' + esc(s.shop) + '</h2><ul class="info-list">' +
       (s.phone ? '<li><span class="k">Phone</span><a href="tel:' + telDigits(s.phone) + '">' + esc(s.phone) + '</a></li>' : '') +
       (s.email ? '<li><span class="k">Email</span><a href="mailto:' + esc(s.email) + '">' + esc(s.email) + '</a></li>' : '') +
       (s.addr ? '<li><span class="k">Address</span>' + esc(s.addr) + '</li>' : '') +
       (s.hours ? '<li><span class="k">Hours</span>' + esc(s.hours) + '</li>' : '') +
       (t.artist ? '<li><span class="k">Your artist</span>' + esc(t.artist) + '</li>' : '') + '</ul></section>' +
+      '<section class="card"><h2>Touch-up check</h2><p class="muted">Around 6 weeks, look for light spots, gaps or lines that healed unevenly. Many studios offer a touch-up — reach out if something looks off.</p><div class="btn-col">' +
+      (book ? '<a class="btn primary block" id="bookBtn" href="' + esc(book) + '" target="_blank" rel="noopener">Book Touch-Up</a>' : '') +
+      (s.phone ? '<a class="btn' + (book ? '' : ' primary') + ' block" id="smsBtn" href="' + esc(smsHref(t, s)) + '">Text the Shop</a>' : '') +
+      '<div class="btn-row">' + (s.phone ? '<a class="btn" id="callBtn" href="tel:' + telDigits(s.phone) + '">Call Studio</a>' : '') + (s.addr ? '<a class="btn" id="dirBtn" href="' + esc(mapsUrl(s)) + '" target="_blank" rel="noopener">Directions</a>' : '') + '</div>' +
+      '</div></section>' +
       '<section class="card"><h3>Quick reminders</h3><ul class="plain"><li>Keep it clean, lightly moisturized and out of the sun.</li><li>Never pick or scratch peeling skin.</li><li>No soaking or swimming until fully healed.</li><li>Wear SPF on healed tattoos.</li></ul></section>' + footer();
     bindSwitcher();
   }
