@@ -1,8 +1,11 @@
 /* Paragon Aftercare — offline service worker (relative paths for /paragon-aftercare/) */
-var VERSION = 'pt-aftercare-v11';
+var VERSION = 'pt-aftercare-v13';
 var SCOPE_PATH = new URL(self.registration.scope).pathname;
 var ASSETS = ['./', './index.html', './styles.css', './app.js', './vendor/qrcode.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
+  './fonts/plus-jakarta-sans-latin-400-normal.woff2', './fonts/plus-jakarta-sans-latin-500-normal.woff2',
+  './fonts/plus-jakarta-sans-latin-600-normal.woff2', './fonts/plus-jakarta-sans-latin-700-normal.woff2',
+  './fonts/fraunces-latin-500-normal.woff2', './fonts/fraunces-latin-600-normal.woff2', './fonts/fraunces-latin-700-normal.woff2',
   './privacy.html', './support.html', './parlor/index.html'];
 
 function isParlorPath(pathname) {
